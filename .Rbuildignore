@@ -13,3 +13,4 @@
 ^vignettes/articles$
 ^dev$
 ^README\.Rmd$
+^LICENSE\.md$
