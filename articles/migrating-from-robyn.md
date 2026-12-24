@@ -34,7 +34,7 @@ changed between releases, the release tags are named.
 | The allocator’s marginal response | [`marginal_roi()`](https://elkronos.github.io/mediamix/reference/marginal_roi.md) | A different definition |
 | `robyn_response()` | [`response_curve()`](https://elkronos.github.io/mediamix/reference/response_curve.md), [`simulate_plan()`](https://elkronos.github.io/mediamix/reference/simulate_plan.md) |  |
 | `robyn_allocator()` | [`allocate_budget()`](https://elkronos.github.io/mediamix/reference/allocate_budget.md) | A different method |
-| Ridge regression with glmnet | [`glmnet::glmnet()`](https://rdrr.io/pkg/glmnet/man/glmnet.html) with `alpha = 0` on the transformed columns | mediamix fits no model |
+| Ridge regression with glmnet | [`glmnet::glmnet()`](https://glmnet.stanford.edu/reference/glmnet.html) with `alpha = 0` on the transformed columns | mediamix fits no model |
 | Nevergrad search | [`tune_carryover_joint()`](https://elkronos.github.io/mediamix/reference/tune_carryover_joint.md) for the decays; [`step_adstock_channels()`](https://elkronos.github.io/mediamix/reference/step_adstock_channels.md) and [`step_saturation()`](https://elkronos.github.io/mediamix/reference/step_saturation.md) with tune for the rest | One objective instead of two or three |
 | Prophet trend, season and holiday terms | [`fourier_terms()`](https://elkronos.github.io/mediamix/reference/seasonality.md), [`holiday_flags()`](https://elkronos.github.io/mediamix/reference/seasonality.md) and a week counter, as controls | A different method |
 | Calibration, Pareto fronts, clustering, refresh | None |  |
@@ -406,9 +406,9 @@ spend levels in the data.
 ## Fitting the model
 
 mediamix has no model of its own. Robyn’s internal `model_refit()` calls
-[`glmnet::glmnet()`](https://rdrr.io/pkg/glmnet/man/glmnet.html) with
-`family = "gaussian"` and `alpha = 0`, a ridge regression (Hoerl and
-Kennard, 1970; Friedman et al., 2010), at a `lambda` that its search
+[`glmnet::glmnet()`](https://glmnet.stanford.edu/reference/glmnet.html)
+with `family = "gaussian"` and `alpha = 0`, a ridge regression (Hoerl
+and Kennard, 1970; Friedman et al., 2010), at a `lambda` that its search
 chooses between bounds computed from the data. Paid media coefficients
 have a lower limit of 0 by default (`paid_media_signs = "positive"`),
 and when the intercept comes out negative Robyn refits without one
@@ -416,8 +416,8 @@ and when the intercept comes out negative Robyn refits without one
 `ts_validation = TRUE` it splits the window into training, validation
 and test sets by a `train_size` hyperparameter. A refit outside Robyn
 can make the same
-[`glmnet::glmnet()`](https://rdrr.io/pkg/glmnet/man/glmnet.html) call on
-the transformed columns, or use any other model.
+[`glmnet::glmnet()`](https://glmnet.stanford.edu/reference/glmnet.html)
+call on the transformed columns, or use any other model.
 
 ## Choosing the hyperparameters
 
