@@ -13,8 +13,10 @@ name: R-CMD-check
 
 permissions: read-all
 
+# A new push to a pull request replaces its earlier run. Runs on main never
+# cancel or wait for each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 # macOS has its own workflow, macos.yaml: GitHub is often short of those
@@ -22,6 +24,8 @@ concurrency:
 jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
+    # Stops a job that hangs; waiting for a machine does not count.
+    timeout-minutes: 60
     name: ${{ matrix.config.os }} (${{ matrix.config.r }})
 
     strategy:
@@ -67,6 +71,7 @@ jobs:
   # and a runtime dependency missing from Imports fails here first.
   hard-dependencies:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     name: ubuntu-latest (R 4.1, hard dependencies only)
 
     env:

@@ -1,13 +1,13 @@
-# Clears up after GitHub had no machine to give a job on main. Such a job never
-# starts, so its failure says nothing about the package. The run is re-run at
-# most twice. A macOS run that still has no machine is then deleted, so that it
-# does not mark the commit as failed; the weekly run checks macOS again. A job
-# that started and failed is always left alone.
+# Clears up after GitHub had no machine to give a job, on main or on a pull
+# request from this repository. Such a job never starts, so its failure says
+# nothing about the package. The run is re-run at most twice. A macOS run that
+# still has no machine is then deleted, so that it does not mark the commit as
+# failed; the weekly run checks macOS again. A job that started and failed is
+# always left alone.
 on:
   workflow_run:
-    workflows: [R-CMD-check, macOS]
+    workflows: [R-CMD-check, lint, macOS, pkgdown, test-coverage]
     types: [completed]
-    branches: [main]
 
 name: rerun-unstarted
 
@@ -19,6 +19,7 @@ jobs:
       contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion) &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: write
       checks: read
