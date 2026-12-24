@@ -201,7 +201,9 @@ test_that("attribute(by =) labels integer64 segments correctly", {
 })
 
 test_that("long numeric channel codes stay apart", {
-  x <- c(120330000000000016, 120330000000000032, 120330000000000048)
+  # Computed, since R misreads literals this long on machines without extended
+  # precision, such as Apple silicon.
+  x <- 12033 * 1e13 + 16 * (1:3)
   p <- journeys(data.frame(id = "a", ch = x, ts = 1:3, conv = c(0, 0, 1)))
   expect_identical(p$channel, c("120330000000000016", "120330000000000032",
                                 "120330000000000048"))
