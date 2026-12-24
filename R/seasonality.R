@@ -277,10 +277,10 @@ holiday_flags <- function(index, holidays, period = NULL,
   days <- sort(unique(day))
   span <- .mm_infer_period(day)
   if (single && .mm_is_staggered_weeks(days)) {
-    shown <- .mm_format_num(span)
+    shown <- if (span == 1) "1 day" else paste(.mm_format_num(span), "days")
     cli::cli_warn(c(
       "The rows of {.arg index} fall on a few weekdays only, and each period \\
-       is taken as {cli::qty(span)}{shown} day{?s}.",
+       is taken as {shown}.",
       i = "If {.arg index} holds several weekly series that start on \\
            different days, give {.arg by}, or {.code period = 7}."
     ), call = call)

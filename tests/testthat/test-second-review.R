@@ -217,6 +217,9 @@ test_that("days open on a few weekdays are still daily", {
   some <- days[format(days, "%u") %in% 4:7]
   out <- suppressWarnings(holiday_flags(some, as.Date("2025-12-25")))
   expect_identical(some[out$holiday == 1L], as.Date("2025-12-25"))
+  twice <- days[format(days, "%u") %in% c(1, 4)][1:7]
+  expect_warning(holiday_flags(twice, days[1]), "taken as 3.5 days")
+  expect_warning(holiday_flags(some, days[1]), "taken as 1 day\\.")
   work <- days[format(days, "%u") %in% 1:5]
   expect_no_warning(out <- holiday_flags(work, as.Date("2025-12-25")))
   expect_identical(sum(out$holiday), 1L)
