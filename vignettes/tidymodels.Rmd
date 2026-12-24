@@ -308,6 +308,69 @@ at `prep()`, after the loop has finished. The rest of the recipe is
 and the search covers five decays instead of one; give `tune_bayes()` a larger
 `initial` and `iter` to match.
 
+## From a tuned recipe to returns and budgets
+
+`marginal_roi()`, `simulate_plan()` and `allocate_budget()` take each channel's
+transform as a `spec`, with `half_max` as an amount of adstocked media. A
+prepped recipe holds everything needed to build one. After tuning, that recipe
+is `extract_recipe(final_fit)`, where `final_fit` is the finalised workflow
+fitted to all the data; here fixed values stand in for the tuned ones:
+
+```{r}
+north$week <- seq_len(nrow(north))
+final_rec <- recipe(revenue ~ ., data = north) |>
+  update_role(date, new_role = "index") |>
+  step_rm(geo) |>
+  step_adstock_channels(channels, index = "date",
+                        decay = c(tv = 0.8, video = 0.6, search = 0.2,
+                                  social = 0.5, display = 0.5)) |>
+  step_saturation(all_of(channels), half_max = 0.6, shape = 1) |>
+  prep()
+
+steps <- tidy(final_rec)
+adstock <- do.call(rbind, lapply(steps$number[steps$type == "adstock"],
+                                 function(i) tidy(final_rec, number = i)))
+saturation <- tidy(final_rec, number = steps$number[steps$type == "saturation"])
+
+spec <- lapply(stats::setNames(channels, channels), function(ch) {
+  a <- adstock[adstock$terms == ch, ]
+  s <- saturation[saturation$terms == ch, ]
+  list(adstock = list(decay = a$decay),
+       saturation = list(half_max = s$half_max * s$reference,
+                         shape = s$shape))
+})
+```
+
+The step's `half_max` is a fraction of `reference`, so their product is the
+amount. The spec then reproduces the recipe's columns exactly:
+
+```{r}
+model_data <- juice(final_rec)
+all.equal(as.data.frame(transform_plan(north, spec)[channels]),
+          as.data.frame(model_data[channels]))
+```
+
+The coefficients must be on the scale of those columns:
+
+```{r}
+fit <- lm(revenue ~ . - date, data = model_data)
+marginal_roi(north, coef(fit), spec = spec)
+
+now <- colSums(north[channels])
+allocate_budget(north, spec, coef(fit), lower = 0.7 * now, upper = 1.3 * now,
+                steps = 100)
+```
+
+`step_normalize()`, used in the tuning recipes above, breaks that: a
+coefficient on a normalised column is per standard deviation, and has to be
+divided by the column's `sd` from `tidy()` of that step first. With glmnet it
+is simpler to leave the step out, because glmnet standardises internally and
+reports coefficients on the original scale.
+
+The code assumes geometric carryover with the default `max_lag` and
+`normalise`; set any other choice in the spec's `adstock` list too. A step with
+`by` learns one `reference` per group, so build one spec per geography.
+
 ## Leakage, since a reviewer will ask
 
 Under rolling-origin resampling, `prep()` re-runs on each split's analysis set.

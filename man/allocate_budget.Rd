@@ -72,7 +72,8 @@ rescaled to its recommended total.}
 \item{\code{total}, \code{step}, \code{steps}}{The budget allocated, the size of one
 increment and the number of increments.}
 }
-It has a \code{print()} method, \code{as.data.frame()} and \code{tidy()} methods that
+It has a \code{print()} method, which names the channels whose budget changes
+by more than half (see \emph{Set bounds}), \code{as.data.frame()} and \code{tidy()} methods that
 return \code{allocation}, and a \link[=plot.mm_allocation]{plot()} method.
 }
 \description{
@@ -116,6 +117,40 @@ at zero, with a message, and a lower bound above zero for it is an error.
 To consider it, give it small weights in the periods it should run, for
 example \code{plan$video <- 1e-6} for an even spread.
 }
+\section{Set bounds}{
+
+Coefficients are estimated with error, and an unbounded search tends
+to move the most money towards channels whose coefficients are overestimated.
+Without \code{lower} and \code{upper} a channel can go to zero or to several times
+its current spend, so give both for any recommendation you mean to act on.
+
+In 80 simulated histories of 156 weeks built like \code{mm_weekly}, with the true
+transforms and coefficients estimated by least squares (negative ones set to
+zero), the unbounded split of the last 52 weeks returned less in truth than
+the current one in 56\% of histories, and changed the media response by -1.4\%
+on average. Holding each channel
+within 30\% of its current spend, it returned less in 7.5\% of them and
+gained 1.3\% on average; within 50\%, 15\% and 1.2\%. Those figures depend on
+the noise and on how good the current split is: bounds also limit the gain
+available when a budget is badly split.
+
+\code{print()} names each channel whose recommended spend is more than 50\% above
+or below its current spend, as a prompt to check the bounds.
+}
+
+\section{Planning future periods}{
+
+\code{plan} is transformed on its own, from a cold start: spend before its first
+row is unknown to it, so a plan of only the coming quarter leaves out the
+carryover already in flight and understates the response of slow channels.
+Put the carryover in the spec, as \code{state} in each channel's \code{adstock} list,
+computed by \code{\link[=adstock_state]{adstock_state()}} from the spend up to the plan's first period.
+Set \code{extend} as well, so that spend late in the plan is credited with the
+response that arrives after it. The same \code{state} works in
+\code{\link[=simulate_plan]{simulate_plan()}}. It belongs to that one plan: leave it out of the spec
+used on the full history. The last example shows the steps.
+}
+
 \examples{
 data(mm_weekly)
 north <- mm_weekly[mm_weekly$geo == "north", ]
@@ -127,16 +162,26 @@ spec <- lapply(stats::setNames(channels, channels), function(ch) list(
                     shape = truth$shape[[ch]])
 ))
 
-# The same budget, split to maximise the predicted response
-best <- allocate_budget(north, spec, truth$beta, steps = 100)
-best
-
-# Keep every channel within 25\% of its current spend
+# The same budget, split to maximise the predicted response, with every
+# channel kept within 30\% of its current spend
 now <- colSums(north[channels])
-allocate_budget(north, spec, truth$beta, lower = 0.75 * now,
-                upper = 1.25 * now, steps = 100)
-
+best <- allocate_budget(north, spec, truth$beta, lower = 0.7 * now,
+                        upper = 1.3 * now, steps = 100)
+best
 plot(best)
+
+# Plan the last 13 weeks, starting from the carryover of the weeks before
+past <- north[1:143, ]
+quarter <- north[144:156, ]
+spec_next <- spec
+for (ch in channels) {
+  spec_next[[ch]]$adstock$state <-
+    adstock_state(past[[ch]], decay = spec[[ch]]$adstock$decay)
+}
+now <- colSums(quarter[channels])
+allocate_budget(quarter, spec_next, truth$beta, lower = 0.7 * now,
+                upper = 1.3 * now, steps = 100,
+                extend = effective_window(max(truth$decay[channels]), 0.99))
 }
 \seealso{
 \code{\link[=plot.mm_allocation]{plot.mm_allocation()}}, \code{\link[=simulate_plan]{simulate_plan()}}, \code{\link[=reallocate]{reallocate()}},
