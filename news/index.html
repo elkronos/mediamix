@@ -86,6 +86,7 @@
 <h3 id="bug-fixes-0-4-0-9000">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-4-0-9000"></a></h3>
 <ul><li>
 <code>attribute(by =)</code> gives each segment its own label when the column holds 64-bit integers, as <code><a href="https://rdrr.io/pkg/data.table/man/fread.html" class="external-link">data.table::fread()</a></code> reads long ids. Segments were labelled <code>NA</code> or with another segment’s value.</li>
+<li>Numeric ids, channel codes and <code>by</code> columns above 2^53 are always written in full. Some came out as “1.2033e+17”, most often on Apple silicon, so they did not match the same code stored as text.</li>
 <li>
 <code><a href="../reference/build_paths.html">build_paths()</a></code> keeps long numeric channel codes apart; codes that agree in their first 15 digits were merged into one channel. 100000 is now written “100000” rather than “1e+05”.</li>
 <li>
