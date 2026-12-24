@@ -86,8 +86,8 @@ For a trend, a column counting the weeks is enough.
 
 mediamix has no model of its own. The transformed columns are ordinary
 numeric vectors, so [`lm()`](https://rdrr.io/r/stats/lm.html),
-[`glmnet::glmnet()`](https://glmnet.stanford.edu/reference/glmnet.html),
-a brms or Stan model, or a tidymodels workflow can take them.
+[`glmnet::glmnet()`](https://rdrr.io/pkg/glmnet/man/glmnet.html), a brms
+or Stan model, or a tidymodels workflow can take them.
 [`fit_ols()`](https://elkronos.github.io/mediamix/reference/fit_ols.md),
 a one-regressor least-squares fit, is there as
 [`tune_carryover()`](https://elkronos.github.io/mediamix/reference/tune_carryover.md)’s

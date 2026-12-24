@@ -189,7 +189,7 @@ in <code><a href="../reference/from_robyn.html">from_robyn()</a></code>
 <tr class="odd">
 <td>Ridge regression with glmnet</td>
 <td>
-<code><a href="https://glmnet.stanford.edu/reference/glmnet.html" class="external-link">glmnet::glmnet()</a></code> with <code>alpha = 0</code> on the
+<code><a href="https://rdrr.io/pkg/glmnet/man/glmnet.html" class="external-link">glmnet::glmnet()</a></code> with <code>alpha = 0</code> on the
 transformed columns</td>
 <td>mediamix fits no model</td>
 </tr>
@@ -537,7 +537,7 @@ that are identified only over the spend levels in the data.</p>
 <h2 id="fitting-the-model">Fitting the model<a class="anchor" aria-label="anchor" href="#fitting-the-model"></a>
 </h2>
 <p>mediamix has no model of its own. Robyn’s internal
-<code>model_refit()</code> calls <code><a href="https://glmnet.stanford.edu/reference/glmnet.html" class="external-link">glmnet::glmnet()</a></code> with
+<code>model_refit()</code> calls <code><a href="https://rdrr.io/pkg/glmnet/man/glmnet.html" class="external-link">glmnet::glmnet()</a></code> with
 <code>family = "gaussian"</code> and <code>alpha = 0</code>, a ridge
 regression (Hoerl and Kennard, 1970; Friedman et al., 2010), at a
 <code>lambda</code> that its search chooses between bounds computed from
@@ -547,7 +547,7 @@ comes out negative Robyn refits without one
 (<code>intercept_sign = "non_negative"</code>, the default). With
 <code>ts_validation = TRUE</code> it splits the window into training,
 validation and test sets by a <code>train_size</code> hyperparameter. A
-refit outside Robyn can make the same <code><a href="https://glmnet.stanford.edu/reference/glmnet.html" class="external-link">glmnet::glmnet()</a></code> call
+refit outside Robyn can make the same <code><a href="https://rdrr.io/pkg/glmnet/man/glmnet.html" class="external-link">glmnet::glmnet()</a></code> call
 on the transformed columns, or use any other model.</p>
 </div>
 <div class="section level2">
