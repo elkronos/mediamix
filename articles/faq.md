@@ -445,27 +445,97 @@ The answers are only as good as the fitted curves, which are identified
 only over the spend levels in the data, so a move far beyond them is
 extrapolation and worth testing before it is made.
 
+Set the bounds in practice. Without them the search tends to move the
+most money towards channels whose coefficients are overestimated, and
+the split it recommends can easily do worse than the current one;
+[`?allocate_budget`](https://elkronos.github.io/mediamix/reference/allocate_budget.md)
+gives figures from a simulation. Within 30% of current spend:
+
 ``` r
 
-allocate_budget(north, spec, coef(fit), steps = 100)
+now <- colSums(north[channels])
+allocate_budget(north, spec, coef(fit), lower = 0.7 * now, upper = 1.3 * now,
+                steps = 100)
 #> 
 #> ── Budget allocation
-#> A total of 458,439, in 100 increments of 4,584.39.
-#> Predicted media response: 833,959 now, 845,422 recommended.
+#> A total of 458,439, in 100 increments of 1,375.32.
+#> Predicted media response: 833,959 now, 842,718 recommended.
 #>  channel current_spend recommended_spend current_response recommended_response
-#>       tv        266978            252141           349629               330634
-#>    video         53248             45844           102461                93095
-#>   search         74560             77935           208307               212779
-#>   social         36716             64181           132709               177194
-#>  display         26937             18338            40853                31719
+#>       tv        266978            262527           349629               344001
+#>    video         53248             49651           102461                98034
+#>   search         74560             79698           208307               215037
+#>   social         36716             47706           132709               153305
+#>  display         26937             18856            40853                32340
 #>   mroi
-#>  1.299
-#>  1.329
-#>  1.289
-#>  1.250
-#>  1.203
+#>  1.267
+#>  1.258
+#>  1.259
+#>  1.668
+#>  1.184
 #> The recommended plan is in $plan.
 ```
+
+### How do I plan next quarter?
+
+Pass the coming weeks as the plan, and tell each channel’s filter what
+was already in flight. A plan is otherwise transformed as if nothing had
+been spent before its first row, which understates slow channels.
+[`adstock_state()`](https://elkronos.github.io/mediamix/reference/adstock_state.md)
+of the spend so far goes into the spec as `state`, and `extend` counts
+the response that arrives after the plan ends. Here the last 13 weeks
+stand in for the future:
+
+``` r
+
+past <- north[1:143, ]
+quarter <- north[144:156, ]
+spec_next <- spec
+for (ch in channels) {
+  spec_next[[ch]]$adstock$state <-
+    adstock_state(past[[ch]], decay = spec[[ch]]$adstock$decay)
+}
+run_out <- effective_window(max(truth$decay), 0.99)
+
+cold <- simulate_plan(quarter, spec, coef(fit), extend = run_out)
+carried <- simulate_plan(quarter, spec_next, coef(fit), extend = run_out)
+data.frame(channel = channels, cold = cold$response, carried = carried$response)
+#>   channel  cold carried
+#> 1      tv 30188   42910
+#> 2   video  5923    7052
+#> 3  search 17762   17898
+#> 4  social 13050   13543
+#> 5 display  4283    4553
+
+now <- colSums(quarter[channels])
+allocate_budget(quarter, spec_next, coef(fit), extend = run_out,
+                lower = 0.7 * now, upper = 1.3 * now, steps = 100)
+#> 
+#> ── Budget allocation
+#> A total of 39,479, in 100 increments of 118.437.
+#> Predicted media response: 85,955.5 now, 87,059.7 recommended.
+#>  channel current_spend recommended_spend current_response recommended_response
+#>       tv         24557             23467            42910                41458
+#>    video          2438              3128             7052                 8157
+#>   search          6270              6521            17898                18239
+#>   social          3442              4423            13543                15506
+#>  display          2772              1940             4553                 3700
+#>   mroi
+#>  1.340
+#>  1.516
+#>  1.329
+#>  1.805
+#>  1.147
+#> The recommended plan is in $plan.
+```
+
+The carried response includes what past spend still delivers during the
+quarter. Use `spec_next` for this plan only, since its state belongs to
+the week the plan starts. If the kernel has a finite `max_lag`, pass the
+same `max_lag` to
+[`adstock_state()`](https://elkronos.github.io/mediamix/reference/adstock_state.md).
+For a panel, pass each row’s group as `by` to
+[`adstock_state()`](https://elkronos.github.io/mediamix/reference/adstock_state.md),
+and the same grouping as `by` to the planning functions.
 
 ## Attribution
 

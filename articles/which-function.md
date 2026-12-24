@@ -131,7 +131,9 @@ default model.
 | Move spend between two channels, keeping each one’s flighting | [`reallocate()`](https://elkronos.github.io/mediamix/reference/reallocate.md) |
 | Set up a move in one region only, as a geo test | [`reallocate()`](https://elkronos.github.io/mediamix/reference/reallocate.md) with `by`, and `amount` named by region |
 | Split a total budget to maximise the predicted response | [`allocate_budget()`](https://elkronos.github.io/mediamix/reference/allocate_budget.md) with `total` |
-| Keep each channel’s spend within limits | [`allocate_budget()`](https://elkronos.github.io/mediamix/reference/allocate_budget.md) with `lower` and `upper` |
+| Keep each channel’s spend within limits, as any real recommendation should | [`allocate_budget()`](https://elkronos.github.io/mediamix/reference/allocate_budget.md) with `lower` and `upper` |
+| Plan future periods, with past carryover still in flight | [`adstock_state()`](https://elkronos.github.io/mediamix/reference/adstock_state.md) as `state` in each `spec` entry, with `extend` |
+| Plan with transforms tuned in a recipe | Build `spec` from [`tidy()`](https://generics.r-lib.org/reference/tidy.html) of the recipe’s steps, as in [`vignette("tidymodels")`](https://elkronos.github.io/mediamix/articles/tidymodels.md) |
 | Plot an allocation | [`plot()`](https://rdrr.io/r/graphics/plot.default.html) on the result; see [`plot.mm_allocation()`](https://elkronos.github.io/mediamix/reference/plot.mm_allocation.md) |
 
 ## Build journeys

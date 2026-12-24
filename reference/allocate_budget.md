@@ -106,9 +106,10 @@ An `mm_allocation` object, a list with:
   The budget allocated, the size of one increment and the number of
   increments.
 
-It has a [`print()`](https://rdrr.io/r/base/print.html) method,
-[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) and
-`tidy()` methods that return `allocation`, and a
+It has a [`print()`](https://rdrr.io/r/base/print.html) method, which
+names the channels whose budget changes by more than half (see *Set
+bounds*), [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html)
+and `tidy()` methods that return `allocation`, and a
 [plot()](https://elkronos.github.io/mediamix/reference/plot.mm_allocation.md)
 method.
 
@@ -150,6 +151,43 @@ stays at zero, with a message, and a lower bound above zero for it is an
 error. To consider it, give it small weights in the periods it should
 run, for example `plan$video <- 1e-6` for an even spread.
 
+## Set bounds
+
+Coefficients are estimated with error, and an unbounded search tends to
+move the most money towards channels whose coefficients are
+overestimated. Without `lower` and `upper` a channel can go to zero or
+to several times its current spend, so give both for any recommendation
+you mean to act on.
+
+In 80 simulated histories of 156 weeks built like `mm_weekly`, with the
+true transforms and coefficients estimated by least squares (negative
+ones set to zero), the unbounded split of the last 52 weeks returned
+less in truth than the current one in 56% of histories, and changed the
+media response by -1.4% on average. Holding each channel within 30% of
+its current spend, it returned less in 7.5% of them and gained 1.3% on
+average; within 50%, 15% and 1.2%. Those figures depend on the noise and
+on how good the current split is: bounds also limit the gain available
+when a budget is badly split.
+
+[`print()`](https://rdrr.io/r/base/print.html) names each channel whose
+recommended spend is more than 50% above or below its current spend, as
+a prompt to check the bounds.
+
+## Planning future periods
+
+`plan` is transformed on its own, from a cold start: spend before its
+first row is unknown to it, so a plan of only the coming quarter leaves
+out the carryover already in flight and understates the response of slow
+channels. Put the carryover in the spec, as `state` in each channel's
+`adstock` list, computed by
+[`adstock_state()`](https://elkronos.github.io/mediamix/reference/adstock_state.md)
+from the spend up to the plan's first period. Set `extend` as well, so
+that spend late in the plan is credited with the response that arrives
+after it. The same `state` works in
+[`simulate_plan()`](https://elkronos.github.io/mediamix/reference/simulate_plan.md).
+It belongs to that one plan: leave it out of the spec used on the full
+history. The last example shows the steps.
+
 ## See also
 
 [`plot.mm_allocation()`](https://elkronos.github.io/mediamix/reference/plot.mm_allocation.md),
@@ -170,40 +208,51 @@ spec <- lapply(stats::setNames(channels, channels), function(ch) list(
                     shape = truth$shape[[ch]])
 ))
 
-# The same budget, split to maximise the predicted response
-best <- allocate_budget(north, spec, truth$beta, steps = 100)
+# The same budget, split to maximise the predicted response, with every
+# channel kept within 30% of its current spend
+now <- colSums(north[channels])
+best <- allocate_budget(north, spec, truth$beta, lower = 0.7 * now,
+                        upper = 1.3 * now, steps = 100)
 best
 #> 
 #> ── Budget allocation 
-#> A total of 138,213, in 100 increments of 1,382.13.
-#> Predicted media response: 479,899 now, 487,779 recommended.
+#> A total of 138,213, in 100 increments of 414.639.
+#> Predicted media response: 479,899 now, 486,486 recommended.
 #>  channel current_spend recommended_spend current_response recommended_response
-#>   search         74560             89838           325735               355070
-#>   social         36716             35935           105770               104453
-#>  display         26937             12439            48394                28256
+#>   search         74560             86192           325735               348584
+#>   social         36716             33165           105770                99592
+#>  display         26937             18856            48394                38310
 #>   mroi
-#>  1.729
-#>  1.694
-#>  1.743
+#>  1.810
+#>  1.803
+#>  1.402
 #> The recommended plan is in $plan.
+plot(best)
 
-# Keep every channel within 25% of its current spend
-now <- colSums(north[channels])
-allocate_budget(north, spec, truth$beta, lower = 0.75 * now,
-                upper = 1.25 * now, steps = 100)
+
+# Plan the last 13 weeks, starting from the carryover of the weeks before
+past <- north[1:143, ]
+quarter <- north[144:156, ]
+spec_next <- spec
+for (ch in channels) {
+  spec_next[[ch]]$adstock$state <-
+    adstock_state(past[[ch]], decay = spec[[ch]]$adstock$decay)
+}
+now <- colSums(quarter[channels])
+allocate_budget(quarter, spec_next, truth$beta, lower = 0.7 * now,
+                upper = 1.3 * now, steps = 100,
+                extend = effective_window(max(truth$decay[channels]), 0.99))
 #> 
 #> ── Budget allocation 
-#> A total of 138,213, in 100 increments of 345.532.
-#> Predicted media response: 479,899 now, 485,880 recommended.
+#> A total of 12,484, in 100 increments of 37.452.
+#> Predicted media response: 44,165.6 now, 44,870.8 recommended.
 #>  channel current_spend recommended_spend current_response recommended_response
-#>   search         74560             85636           325735               347567
-#>   social         36716             32374           105770                98148
-#>  display         26937             20203            48394                40164
+#>   search          6270              7348            27987                30147
+#>   social          3442              3196            10791                10346
+#>  display          2772              1940             5387                 4378
 #>   mroi
-#>  1.823
-#>  1.837
-#>  1.344
+#>  1.840
+#>  1.853
+#>  1.356
 #> The recommended plan is in $plan.
-
-plot(best)
 ```

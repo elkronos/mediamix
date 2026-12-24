@@ -162,7 +162,8 @@ rescaled to its recommended total.</p></dd>
 increment and the number of increments.</p></dd>
 
 
-</dl><p>It has a <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> method, <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> and <code>tidy()</code> methods that
+</dl><p>It has a <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> method, which names the channels whose budget changes
+by more than half (see <em>Set bounds</em>), <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> and <code>tidy()</code> methods that
 return <code>allocation</code>, and a <a href="plot.mm_allocation.html">plot()</a> method.</p>
     </div>
     <div class="section level2">
@@ -198,6 +199,40 @@ To consider it, give it small weights in the periods it should run, for
 example <code>plan$video &lt;- 1e-6</code> for an even spread.</p>
     </div>
     <div class="section level2">
+    <h2 id="set-bounds">Set bounds<a class="anchor" aria-label="anchor" href="#set-bounds"></a></h2>
+
+
+<p>Coefficients are estimated with error, and an unbounded search tends
+to move the most money towards channels whose coefficients are overestimated.
+Without <code>lower</code> and <code>upper</code> a channel can go to zero or to several times
+its current spend, so give both for any recommendation you mean to act on.</p>
+<p>In 80 simulated histories of 156 weeks built like <code>mm_weekly</code>, with the true
+transforms and coefficients estimated by least squares (negative ones set to
+zero), the unbounded split of the last 52 weeks returned less in truth than
+the current one in 56% of histories, and changed the media response by -1.4%
+on average. Holding each channel
+within 30% of its current spend, it returned less in 7.5% of them and
+gained 1.3% on average; within 50%, 15% and 1.2%. Those figures depend on
+the noise and on how good the current split is: bounds also limit the gain
+available when a budget is badly split.</p>
+<p><code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> names each channel whose recommended spend is more than 50% above
+or below its current spend, as a prompt to check the bounds.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="planning-future-periods">Planning future periods<a class="anchor" aria-label="anchor" href="#planning-future-periods"></a></h2>
+
+
+<p><code>plan</code> is transformed on its own, from a cold start: spend before its first
+row is unknown to it, so a plan of only the coming quarter leaves out the
+carryover already in flight and understates the response of slow channels.
+Put the carryover in the spec, as <code>state</code> in each channel's <code>adstock</code> list,
+computed by <code><a href="adstock_state.html">adstock_state()</a></code> from the spend up to the plan's first period.
+Set <code>extend</code> as well, so that spend late in the plan is credited with the
+response that arrives after it. The same <code>state</code> works in
+<code><a href="simulate_plan.html">simulate_plan()</a></code>. It belongs to that one plan: leave it out of the spec
+used on the full history. The last example shows the steps.</p>
+    </div>
+    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="plot.mm_allocation.html">plot.mm_allocation()</a></code>, <code><a href="simulate_plan.html">simulate_plan()</a></code>, <code><a href="reallocate.html">reallocate()</a></code>,
 <code><a href="marginal_roi.html">marginal_roi()</a></code></p></div>
@@ -215,43 +250,53 @@ example <code>plan$video &lt;- 1e-6</code> for an even spread.</p>
 <span class="r-in"><span>                    shape <span class="op">=</span> <span class="va">truth</span><span class="op">$</span><span class="va">shape</span><span class="op">[[</span><span class="va">ch</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># The same budget, split to maximise the predicted response</span></span></span>
-<span class="r-in"><span><span class="va">best</span> <span class="op">&lt;-</span> <span class="fu">allocate_budget</span><span class="op">(</span><span class="va">north</span>, <span class="va">spec</span>, <span class="va">truth</span><span class="op">$</span><span class="va">beta</span>, steps <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># The same budget, split to maximise the predicted response, with every</span></span></span>
+<span class="r-in"><span><span class="co"># channel kept within 30% of its current spend</span></span></span>
+<span class="r-in"><span><span class="va">now</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">north</span><span class="op">[</span><span class="va">channels</span><span class="op">]</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">best</span> <span class="op">&lt;-</span> <span class="fu">allocate_budget</span><span class="op">(</span><span class="va">north</span>, <span class="va">spec</span>, <span class="va">truth</span><span class="op">$</span><span class="va">beta</span>, lower <span class="op">=</span> <span class="fl">0.7</span> <span class="op">*</span> <span class="va">now</span>,</span></span>
+<span class="r-in"><span>                        upper <span class="op">=</span> <span class="fl">1.3</span> <span class="op">*</span> <span class="va">now</span>, steps <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">best</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> ── Budget allocation </span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> A total of 138,213, in 100 increments of 1,382.13.</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Predicted media response: 479,899 now, 487,779 recommended.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> A total of 138,213, in 100 increments of 414.639.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Predicted media response: 479,899 now, 486,486 recommended.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  channel current_spend recommended_spend current_response recommended_response</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   search         74560             89838           325735               355070</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   social         36716             35935           105770               104453</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  display         26937             12439            48394                28256</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   search         74560             86192           325735               348584</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   social         36716             33165           105770                99592</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  display         26937             18856            48394                38310</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   mroi</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  1.729</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  1.694</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  1.743</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  1.810</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  1.803</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  1.402</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="font-style: italic;">The recommended plan is in $plan.</span></span>
-<span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Keep every channel within 25% of its current spend</span></span></span>
-<span class="r-in"><span><span class="va">now</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">north</span><span class="op">[</span><span class="va">channels</span><span class="op">]</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu">allocate_budget</span><span class="op">(</span><span class="va">north</span>, <span class="va">spec</span>, <span class="va">truth</span><span class="op">$</span><span class="va">beta</span>, lower <span class="op">=</span> <span class="fl">0.75</span> <span class="op">*</span> <span class="va">now</span>,</span></span>
-<span class="r-in"><span>                upper <span class="op">=</span> <span class="fl">1.25</span> <span class="op">*</span> <span class="va">now</span>, steps <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> ── Budget allocation </span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> A total of 138,213, in 100 increments of 345.532.</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Predicted media response: 479,899 now, 485,880 recommended.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  channel current_spend recommended_spend current_response recommended_response</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   search         74560             85636           325735               347567</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   social         36716             32374           105770                98148</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  display         26937             20203            48394                40164</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   mroi</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  1.823</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  1.837</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  1.344</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="font-style: italic;">The recommended plan is in $plan.</span></span>
-<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">best</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="allocate_budget-1.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Plan the last 13 weeks, starting from the carryover of the weeks before</span></span></span>
+<span class="r-in"><span><span class="va">past</span> <span class="op">&lt;-</span> <span class="va">north</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">143</span>, <span class="op">]</span></span></span>
+<span class="r-in"><span><span class="va">quarter</span> <span class="op">&lt;-</span> <span class="va">north</span><span class="op">[</span><span class="fl">144</span><span class="op">:</span><span class="fl">156</span>, <span class="op">]</span></span></span>
+<span class="r-in"><span><span class="va">spec_next</span> <span class="op">&lt;-</span> <span class="va">spec</span></span></span>
+<span class="r-in"><span><span class="kw">for</span> <span class="op">(</span><span class="va">ch</span> <span class="kw">in</span> <span class="va">channels</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>  <span class="va">spec_next</span><span class="op">[[</span><span class="va">ch</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">adstock</span><span class="op">$</span><span class="va">state</span> <span class="op">&lt;-</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="adstock_state.html">adstock_state</a></span><span class="op">(</span><span class="va">past</span><span class="op">[[</span><span class="va">ch</span><span class="op">]</span><span class="op">]</span>, decay <span class="op">=</span> <span class="va">spec</span><span class="op">[[</span><span class="va">ch</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">adstock</span><span class="op">$</span><span class="va">decay</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span></span></span>
+<span class="r-in"><span><span class="va">now</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">quarter</span><span class="op">[</span><span class="va">channels</span><span class="op">]</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">allocate_budget</span><span class="op">(</span><span class="va">quarter</span>, <span class="va">spec_next</span>, <span class="va">truth</span><span class="op">$</span><span class="va">beta</span>, lower <span class="op">=</span> <span class="fl">0.7</span> <span class="op">*</span> <span class="va">now</span>,</span></span>
+<span class="r-in"><span>                upper <span class="op">=</span> <span class="fl">1.3</span> <span class="op">*</span> <span class="va">now</span>, steps <span class="op">=</span> <span class="fl">100</span>,</span></span>
+<span class="r-in"><span>                extend <span class="op">=</span> <span class="fu"><a href="decay_vocabulary.html">effective_window</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">truth</span><span class="op">$</span><span class="va">decay</span><span class="op">[</span><span class="va">channels</span><span class="op">]</span><span class="op">)</span>, <span class="fl">0.99</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> ── Budget allocation </span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> A total of 12,484, in 100 increments of 37.452.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Predicted media response: 44,165.6 now, 44,870.8 recommended.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  channel current_spend recommended_spend current_response recommended_response</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   search          6270              7348            27987                30147</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   social          3442              3196            10791                10346</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  display          2772              1940             5387                 4378</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   mroi</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  1.840</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  1.853</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  1.356</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="font-style: italic;">The recommended plan is in $plan.</span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

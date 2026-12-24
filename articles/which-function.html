@@ -631,10 +631,24 @@ together</td>
 </td>
 </tr>
 <tr class="even">
-<td>Keep each channel’s spend within limits</td>
+<td>Keep each channel’s spend within limits, as any real recommendation
+should</td>
 <td>
 <code><a href="../reference/allocate_budget.html">allocate_budget()</a></code> with <code>lower</code> and
 <code>upper</code>
+</td>
+</tr>
+<tr class="odd">
+<td>Plan future periods, with past carryover still in flight</td>
+<td>
+<code><a href="../reference/adstock_state.html">adstock_state()</a></code> as <code>state</code> in each
+<code>spec</code> entry, with <code>extend</code>
+</td>
+</tr>
+<tr class="even">
+<td>Plan with transforms tuned in a recipe</td>
+<td>Build <code>spec</code> from <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> of the recipe’s
+steps, as in <code><a href="../articles/tidymodels.html">vignette("tidymodels")</a></code>
 </td>
 </tr>
 <tr class="odd">

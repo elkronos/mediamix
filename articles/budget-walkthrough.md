@@ -410,18 +410,22 @@ The moves so far were chosen by hand.
 [`allocate_budget()`](https://elkronos.github.io/mediamix/reference/allocate_budget.md)
 asks what the fitted model would do with the whole budget: how to split
 the same total across all five channels so that predicted media response
-is as large as possible.
+is as large as possible. The bounds keep every channel within 30% of its
+current spend, because the search otherwise tends to move the most money
+towards channels whose coefficients are overestimated:
 
 ``` r
 
-best <- allocate_budget(north, spec, coef(fit))
+now <- colSums(north[channels])
+best <- allocate_budget(north, spec, coef(fit),
+                        lower = 0.7 * now, upper = 1.3 * now)
 best$allocation[, c("channel", "current_spend", "recommended_spend", "mroi")]
 #>   channel current_spend recommended_spend  mroi
-#> 1      tv        266978            254434 1.292
-#> 2   video         53248             48136 1.285
-#> 3  search         74560             77935 1.289
-#> 4  social         36716             61889 1.297
-#> 5 display         26937             16045 1.297
+#> 1      tv        266978            263215 1.265
+#> 2   video         53248             48964 1.270
+#> 3  search         74560             79698 1.259
+#> 4  social         36716             47706 1.668
+#> 5 display         26937             18856 1.184
 plot(best)
 ```
 
@@ -429,21 +433,48 @@ plot(best)
 
 It rescales each channel’s whole series, so every channel keeps its
 flighting and only its total changes. It works out each channel’s
-predicted response at every multiple of a step, here 2,292, and picks
-the combination that spends the whole budget with the largest predicted
-response. On the fitted model that takes money from television, video
-and display and puts most of it into social. At the recommended split
-the channels’ marginal returns all lie between 1.29 and 1.30, against
-0.93 to 2.09 now.
+predicted response at every multiple of a step, here 688, and picks the
+combination that spends the whole budget with the largest predicted
+response within the bounds. On the fitted model that takes money from
+television, video and display and puts most of it into social. Display
+stops at its lower bound and social at its upper one, so their marginal
+returns stay apart from the others’. Without bounds the same call goes
+further:
+
+``` r
+
+free <- allocate_budget(north, spec, coef(fit))
+free
+#> 
+#> ── Budget allocation
+#> A total of 458,439, in 200 increments of 2,292.2.
+#> Predicted media response: 833,959 now, 845,601 recommended.
+#>  channel current_spend recommended_spend current_response recommended_response
+#>       tv        266978            254434           349629               333612
+#>    video         53248             48136           102461                96101
+#>   search         74560             77935           208307               212779
+#>   social         36716             61889           132709               174261
+#>  display         26937             16045            40853                28848
+#>   mroi
+#>  1.292
+#>  1.285
+#>  1.289
+#>  1.297
+#>  1.297
+#> ! This channel's budget would change by more than half: social (+69%).
+#> ℹ Moves this large rest on the fitted curves more than on the data.  `lower`
+#>   and `upper` limit them.
+#> The recommended plan is in $plan.
+```
 
 The allocation works from point estimates. It takes the coefficients and
 `spec` as exact, so read it together with section 6, where social’s
 marginal return beat display’s in 72% of replicates and television’s in
 80%, and with the carryover check above: it cuts television, the channel
 that check could not call either way. It also goes where the data does
-not, raising social’s busiest week to 1,099, 69% above anything
-observed. It is the fitted model’s best split on that grid, and, like
-the moves above, a hypothesis to test.
+not: the bounded split raises social’s busiest week 30% above anything
+observed, and the unbounded one 69%. Either is, like the moves above, a
+hypothesis to test, and section 8 shows which one holds up better.
 
 ## 8. Check the answer against the truth
 
@@ -472,18 +503,25 @@ round(true_moves, 2)
 #> display -> social      tv -> social      tv -> search 
 #>              0.47              0.53              0.99
 
-# The allocation from section 7, and the best split under the truth
+# The allocations from section 7, and the best split under the truth
 best_true <- allocate_budget(north, spec, truth$beta)
 gain <- function(allocation, coefficients) {
   sum(simulate_plan(allocation$plan, spec, coefficients,
                     baseline = north)$response_change)
 }
-allocation_gain <- c(predicted = gain(best, coef(fit)),
-                     in_truth = gain(best, truth$beta),
-                     best_in_truth = gain(best_true, truth$beta))
+allocation_gain <- rbind(
+  bounded   = c(predicted = gain(best, coef(fit)),
+                in_truth = gain(best, truth$beta)),
+  unbounded = c(predicted = gain(free, coef(fit)),
+                in_truth = gain(free, truth$beta))
+)
 round(allocation_gain)
-#>     predicted      in_truth best_in_truth 
-#>         11642          3942         27020
+#>           predicted in_truth
+#> bounded        8761     5999
+#> unbounded     11642     3942
+best_gain <- gain(best_true, truth$beta)
+round(best_gain)
+#> [1] 27020
 ```
 
 The direction of the display-to-social move holds up: it raises revenue
@@ -492,10 +530,14 @@ does not. The fitted model overstates that move’s gain per pound about
 2.3-fold, and in truth television has the lowest marginal return (1.08)
 and search the highest (2.11), so the best move takes from television,
 the channel this analysis could not call either way, and gives to
-search. The allocation fares the same way. Its split still gains in
-truth, but 3,942 rather than the 11,642 the fitted model predicted,
-while the split that is best under the true parameters would gain
-27,020.
+search. The allocations fare the same way. Without bounds, the split
+gains 3,942 in truth rather than the 11,642 the fitted model predicted.
+The bounded split was predicted to gain less, 8,761, and gains more,
+5,999, because it follows the estimation error less far. One dataset
+does not make a rule;
+[`?allocate_budget`](https://elkronos.github.io/mediamix/reference/allocate_budget.md)
+reports the same comparison over 80 simulated ones. The split that is
+best under the true parameters would gain 27,020.
 
 No step above was a mistake of method. Three years of weekly noise moved
 the coefficients enough to reorder channels whose true returns sit

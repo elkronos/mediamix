@@ -471,25 +471,90 @@ plan yourself and pass it to <code><a href="../reference/simulate_plan.html">sim
 are only as good as the fitted curves, which are identified only over
 the spend levels in the data, so a move far beyond them is extrapolation
 and worth testing before it is made.</p>
+<p>Set the bounds in practice. Without them the search tends to move the
+most money towards channels whose coefficients are overestimated, and
+the split it recommends can easily do worse than the current one;
+<code><a href="../reference/allocate_budget.html">?allocate_budget</a></code> gives figures from a simulation. Within
+30% of current spend:</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/allocate_budget.html">allocate_budget</a></span><span class="op">(</span><span class="va">north</span>, <span class="va">spec</span>, <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, steps <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">now</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">north</span><span class="op">[</span><span class="va">channels</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/allocate_budget.html">allocate_budget</a></span><span class="op">(</span><span class="va">north</span>, <span class="va">spec</span>, <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, lower <span class="op">=</span> <span class="fl">0.7</span> <span class="op">*</span> <span class="va">now</span>, upper <span class="op">=</span> <span class="fl">1.3</span> <span class="op">*</span> <span class="va">now</span>,</span>
+<span>                steps <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; ── Budget allocation</span></span>
-<span><span class="co">#&gt; A total of 458,439, in 100 increments of 4,584.39.</span></span>
-<span><span class="co">#&gt; Predicted media response: 833,959 now, 845,422 recommended.</span></span>
+<span><span class="co">#&gt; A total of 458,439, in 100 increments of 1,375.32.</span></span>
+<span><span class="co">#&gt; Predicted media response: 833,959 now, 842,718 recommended.</span></span>
 <span><span class="co">#&gt;  channel current_spend recommended_spend current_response recommended_response</span></span>
-<span><span class="co">#&gt;       tv        266978            252141           349629               330634</span></span>
-<span><span class="co">#&gt;    video         53248             45844           102461                93095</span></span>
-<span><span class="co">#&gt;   search         74560             77935           208307               212779</span></span>
-<span><span class="co">#&gt;   social         36716             64181           132709               177194</span></span>
-<span><span class="co">#&gt;  display         26937             18338            40853                31719</span></span>
+<span><span class="co">#&gt;       tv        266978            262527           349629               344001</span></span>
+<span><span class="co">#&gt;    video         53248             49651           102461                98034</span></span>
+<span><span class="co">#&gt;   search         74560             79698           208307               215037</span></span>
+<span><span class="co">#&gt;   social         36716             47706           132709               153305</span></span>
+<span><span class="co">#&gt;  display         26937             18856            40853                32340</span></span>
 <span><span class="co">#&gt;   mroi</span></span>
-<span><span class="co">#&gt;  1.299</span></span>
-<span><span class="co">#&gt;  1.329</span></span>
-<span><span class="co">#&gt;  1.289</span></span>
-<span><span class="co">#&gt;  1.250</span></span>
-<span><span class="co">#&gt;  1.203</span></span>
+<span><span class="co">#&gt;  1.267</span></span>
+<span><span class="co">#&gt;  1.258</span></span>
+<span><span class="co">#&gt;  1.259</span></span>
+<span><span class="co">#&gt;  1.668</span></span>
+<span><span class="co">#&gt;  1.184</span></span>
 <span><span class="co">#&gt; <span style="font-style: italic;">The recommended plan is in $plan.</span></span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="how-do-i-plan-next-quarter">How do I plan next quarter?<a class="anchor" aria-label="anchor" href="#how-do-i-plan-next-quarter"></a>
+</h3>
+<p>Pass the coming weeks as the plan, and tell each channel’s filter
+what was already in flight. A plan is otherwise transformed as if
+nothing had been spent before its first row, which understates slow
+channels. <code><a href="../reference/adstock_state.html">adstock_state()</a></code> of the spend so far goes into the
+spec as <code>state</code>, and <code>extend</code> counts the response
+that arrives after the plan ends. Here the last 13 weeks stand in for
+the future:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">past</span> <span class="op">&lt;-</span> <span class="va">north</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">143</span>, <span class="op">]</span></span>
+<span><span class="va">quarter</span> <span class="op">&lt;-</span> <span class="va">north</span><span class="op">[</span><span class="fl">144</span><span class="op">:</span><span class="fl">156</span>, <span class="op">]</span></span>
+<span><span class="va">spec_next</span> <span class="op">&lt;-</span> <span class="va">spec</span></span>
+<span><span class="kw">for</span> <span class="op">(</span><span class="va">ch</span> <span class="kw">in</span> <span class="va">channels</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">spec_next</span><span class="op">[[</span><span class="va">ch</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">adstock</span><span class="op">$</span><span class="va">state</span> <span class="op">&lt;-</span></span>
+<span>    <span class="fu"><a href="../reference/adstock_state.html">adstock_state</a></span><span class="op">(</span><span class="va">past</span><span class="op">[[</span><span class="va">ch</span><span class="op">]</span><span class="op">]</span>, decay <span class="op">=</span> <span class="va">spec</span><span class="op">[[</span><span class="va">ch</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">adstock</span><span class="op">$</span><span class="va">decay</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">run_out</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/decay_vocabulary.html">effective_window</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">truth</span><span class="op">$</span><span class="va">decay</span><span class="op">)</span>, <span class="fl">0.99</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">cold</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_plan.html">simulate_plan</a></span><span class="op">(</span><span class="va">quarter</span>, <span class="va">spec</span>, <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, extend <span class="op">=</span> <span class="va">run_out</span><span class="op">)</span></span>
+<span><span class="va">carried</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_plan.html">simulate_plan</a></span><span class="op">(</span><span class="va">quarter</span>, <span class="va">spec_next</span>, <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, extend <span class="op">=</span> <span class="va">run_out</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>channel <span class="op">=</span> <span class="va">channels</span>, cold <span class="op">=</span> <span class="va">cold</span><span class="op">$</span><span class="va">response</span>, carried <span class="op">=</span> <span class="va">carried</span><span class="op">$</span><span class="va">response</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   channel  cold carried</span></span>
+<span><span class="co">#&gt; 1      tv 30188   42910</span></span>
+<span><span class="co">#&gt; 2   video  5923    7052</span></span>
+<span><span class="co">#&gt; 3  search 17762   17898</span></span>
+<span><span class="co">#&gt; 4  social 13050   13543</span></span>
+<span><span class="co">#&gt; 5 display  4283    4553</span></span>
+<span></span>
+<span><span class="va">now</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">quarter</span><span class="op">[</span><span class="va">channels</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/allocate_budget.html">allocate_budget</a></span><span class="op">(</span><span class="va">quarter</span>, <span class="va">spec_next</span>, <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, extend <span class="op">=</span> <span class="va">run_out</span>,</span>
+<span>                lower <span class="op">=</span> <span class="fl">0.7</span> <span class="op">*</span> <span class="va">now</span>, upper <span class="op">=</span> <span class="fl">1.3</span> <span class="op">*</span> <span class="va">now</span>, steps <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── Budget allocation</span></span>
+<span><span class="co">#&gt; A total of 39,479, in 100 increments of 118.437.</span></span>
+<span><span class="co">#&gt; Predicted media response: 85,955.5 now, 87,059.7 recommended.</span></span>
+<span><span class="co">#&gt;  channel current_spend recommended_spend current_response recommended_response</span></span>
+<span><span class="co">#&gt;       tv         24557             23467            42910                41458</span></span>
+<span><span class="co">#&gt;    video          2438              3128             7052                 8157</span></span>
+<span><span class="co">#&gt;   search          6270              6521            17898                18239</span></span>
+<span><span class="co">#&gt;   social          3442              4423            13543                15506</span></span>
+<span><span class="co">#&gt;  display          2772              1940             4553                 3700</span></span>
+<span><span class="co">#&gt;   mroi</span></span>
+<span><span class="co">#&gt;  1.340</span></span>
+<span><span class="co">#&gt;  1.516</span></span>
+<span><span class="co">#&gt;  1.329</span></span>
+<span><span class="co">#&gt;  1.805</span></span>
+<span><span class="co">#&gt;  1.147</span></span>
+<span><span class="co">#&gt; <span style="font-style: italic;">The recommended plan is in $plan.</span></span></span></code></pre></div>
+<p>The carried response includes what past spend still delivers during
+the quarter. Use <code>spec_next</code> for this plan only, since its
+state belongs to the week the plan starts. If the kernel has a finite
+<code>max_lag</code>, pass the same <code>max_lag</code> to
+<code><a href="../reference/adstock_state.html">adstock_state()</a></code>. For a panel, pass each row’s group as
+<code>by</code> to <code><a href="../reference/adstock_state.html">adstock_state()</a></code>, and the same grouping
+as <code>by</code> to the planning functions.</p>
 </div>
 </div>
 <div class="section level2">
@@ -507,7 +572,7 @@ highest share, and <code><a href="../reference/channel_positions.html">channel_p
 open or close journeys. A wide spread is itself the finding, since it
 measures how much of a channel’s credit comes from the choice of rule
 rather than from the data.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">paths</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_paths.html">build_paths</a></span><span class="op">(</span><span class="va">mm_events</span>, id <span class="op">=</span> <span class="st">"customer_id"</span>, channel <span class="op">=</span> <span class="st">"channel"</span>,</span>
 <span>                     timestamp <span class="op">=</span> <span class="st">"timestamp"</span>, conversion <span class="op">=</span> <span class="st">"conversion"</span><span class="op">)</span></span>
 <span><span class="va">spread</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/attribution_spread.html">attribution_spread</a></span><span class="op">(</span><span class="fu"><a href="../reference/attribute.html">attribute</a></span><span class="op">(</span><span class="va">paths</span><span class="op">)</span><span class="op">)</span></span>
@@ -550,7 +615,7 @@ Anderl et al. (2016). For higher orders, export the journeys with
 needs the ChannelAttribution package, which mediamix suggests but does
 not require. For order 1 the two packages implement the same
 removal-effect definition, ChannelAttribution by simulation.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ca</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_channel_paths.html">as_channel_paths</a></span><span class="op">(</span><span class="va">paths</span>, sep <span class="op">=</span> <span class="st">"&gt;"</span><span class="op">)</span></span>
 <span><span class="fu">ChannelAttribution</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/ChannelAttribution/man/markov_model.html" class="external-link">markov_model</a></span><span class="op">(</span><span class="va">ca</span>, var_path <span class="op">=</span> <span class="st">"path"</span>,</span>
 <span>                                 var_conv <span class="op">=</span> <span class="st">"total_conversions"</span>,</span>
@@ -578,7 +643,7 @@ its 90% point leaves nine in ten converting journeys whole. Run it on
 journeys built without <code>lookback</code>, since a lookback caps
 every lag it measures, and read the lags in the journey table’s
 <code>units</code>, days by default.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/conversion_lag.html">conversion_lag</a></span><span class="op">(</span><span class="va">paths</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   quantile    lag</span></span>
 <span><span class="co">#&gt; 1     0.50  4.535</span></span>
@@ -609,7 +674,7 @@ vector, naming the intercept <code>"(Intercept)"</code> or giving it as
 any case. To estimate a decay or a <code>half_max</code> inside a
 Bayesian model, the transform has to be written in that model’s own
 language, Stan for brms.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># A ridge regression at a fixed penalty, chosen for illustration</span></span>
 <span><span class="va">X</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">media</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">channels</span>, <span class="st">"week"</span>, <span class="st">"price"</span>, <span class="st">"seasonality"</span>, <span class="st">"holiday"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">ridge</span> <span class="op">&lt;-</span> <span class="fu">glmnet</span><span class="fu">::</span><span class="fu"><a href="https://glmnet.stanford.edu/reference/glmnet.html" class="external-link">glmnet</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">media</span><span class="op">$</span><span class="va">revenue</span>, alpha <span class="op">=</span> <span class="fl">0</span>, lambda <span class="op">=</span> <span class="fl">50</span><span class="op">)</span></span>

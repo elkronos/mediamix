@@ -436,6 +436,89 @@ and the search covers five decays instead of one; give
 <code>iter</code> to match.</p>
 </div>
 <div class="section level2">
+<h2 id="from-a-tuned-recipe-to-returns-and-budgets">From a tuned recipe to returns and budgets<a class="anchor" aria-label="anchor" href="#from-a-tuned-recipe-to-returns-and-budgets"></a>
+</h2>
+<p><code><a href="../reference/marginal_roi.html">marginal_roi()</a></code>, <code><a href="../reference/simulate_plan.html">simulate_plan()</a></code> and
+<code><a href="../reference/allocate_budget.html">allocate_budget()</a></code> take each channel’s transform as a
+<code>spec</code>, with <code>half_max</code> as an amount of adstocked
+media. A prepped recipe holds everything needed to build one. After
+tuning, that recipe is <code>extract_recipe(final_fit)</code>, where
+<code>final_fit</code> is the finalised workflow fitted to all the data;
+here fixed values stand in for the tuned ones:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">north</span><span class="op">$</span><span class="va">week</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">north</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">final_rec</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="va">revenue</span> <span class="op">~</span> <span class="va">.</span>, data <span class="op">=</span> <span class="va">north</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/roles.html" class="external-link">update_role</a></span><span class="op">(</span><span class="va">date</span>, new_role <span class="op">=</span> <span class="st">"index"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/step_rm.html" class="external-link">step_rm</a></span><span class="op">(</span><span class="va">geo</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="../reference/step_adstock_channels.html">step_adstock_channels</a></span><span class="op">(</span><span class="va">channels</span>, index <span class="op">=</span> <span class="st">"date"</span>,</span>
+<span>                        decay <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>tv <span class="op">=</span> <span class="fl">0.8</span>, video <span class="op">=</span> <span class="fl">0.6</span>, search <span class="op">=</span> <span class="fl">0.2</span>,</span>
+<span>                                  social <span class="op">=</span> <span class="fl">0.5</span>, display <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="../reference/step_saturation.html">step_saturation</a></span><span class="op">(</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/all_of.html" class="external-link">all_of</a></span><span class="op">(</span><span class="va">channels</span><span class="op">)</span>, half_max <span class="op">=</span> <span class="fl">0.6</span>, shape <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">steps</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">final_rec</span><span class="op">)</span></span>
+<span><span class="va">adstock</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">steps</span><span class="op">$</span><span class="va">number</span><span class="op">[</span><span class="va">steps</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"adstock"</span><span class="op">]</span>,</span>
+<span>                                 <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">final_rec</span>, number <span class="op">=</span> <span class="va">i</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">saturation</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">final_rec</span>, number <span class="op">=</span> <span class="va">steps</span><span class="op">$</span><span class="va">number</span><span class="op">[</span><span class="va">steps</span><span class="op">$</span><span class="va">type</span> <span class="op">==</span> <span class="st">"saturation"</span><span class="op">]</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">spec</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="va">channels</span>, <span class="va">channels</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">ch</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">a</span> <span class="op">&lt;-</span> <span class="va">adstock</span><span class="op">[</span><span class="va">adstock</span><span class="op">$</span><span class="va">terms</span> <span class="op">==</span> <span class="va">ch</span>, <span class="op">]</span></span>
+<span>  <span class="va">s</span> <span class="op">&lt;-</span> <span class="va">saturation</span><span class="op">[</span><span class="va">saturation</span><span class="op">$</span><span class="va">terms</span> <span class="op">==</span> <span class="va">ch</span>, <span class="op">]</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>adstock <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>decay <span class="op">=</span> <span class="va">a</span><span class="op">$</span><span class="va">decay</span><span class="op">)</span>,</span>
+<span>       saturation <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>half_max <span class="op">=</span> <span class="va">s</span><span class="op">$</span><span class="va">half_max</span> <span class="op">*</span> <span class="va">s</span><span class="op">$</span><span class="va">reference</span>,</span>
+<span>                         shape <span class="op">=</span> <span class="va">s</span><span class="op">$</span><span class="va">shape</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
+<p>The step’s <code>half_max</code> is a fraction of
+<code>reference</code>, so their product is the amount. The spec then
+reproduces the recipe’s columns exactly:</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">model_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/juice.html" class="external-link">juice</a></span><span class="op">(</span><span class="va">final_rec</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/all.equal.html" class="external-link">all.equal</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="fu"><a href="../reference/transform_plan.html">transform_plan</a></span><span class="op">(</span><span class="va">north</span>, <span class="va">spec</span><span class="op">)</span><span class="op">[</span><span class="va">channels</span><span class="op">]</span><span class="op">)</span>,</span>
+<span>          <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">model_data</span><span class="op">[</span><span class="va">channels</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
+<p>The coefficients must be on the scale of those columns:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">revenue</span> <span class="op">~</span> <span class="va">.</span> <span class="op">-</span> <span class="va">date</span>, data <span class="op">=</span> <span class="va">model_data</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/marginal_roi.html">marginal_roi</a></span><span class="op">(</span><span class="va">north</span>, <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, spec <span class="op">=</span> <span class="va">spec</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   channel  spend contribution   roi   mroi</span></span>
+<span><span class="co">#&gt; 1      tv 266978       499338 1.870 0.8484</span></span>
+<span><span class="co">#&gt; 2   video  53248        89588 1.682 0.9222</span></span>
+<span><span class="co">#&gt; 3  search  74560       184621 2.476 1.2396</span></span>
+<span><span class="co">#&gt; 4  social  36716       134033 3.651 1.9905</span></span>
+<span><span class="co">#&gt; 5 display  26937        28137 1.045 0.5792</span></span>
+<span></span>
+<span><span class="va">now</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">north</span><span class="op">[</span><span class="va">channels</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/allocate_budget.html">allocate_budget</a></span><span class="op">(</span><span class="va">north</span>, <span class="va">spec</span>, <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, lower <span class="op">=</span> <span class="fl">0.7</span> <span class="op">*</span> <span class="va">now</span>, upper <span class="op">=</span> <span class="fl">1.3</span> <span class="op">*</span> <span class="va">now</span>,</span>
+<span>                steps <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
+<span><span class="co">#&gt; ── Budget allocation</span></span>
+<span><span class="co">#&gt; A total of 458,439, in 100 increments of 1,375.32.</span></span>
+<span><span class="co">#&gt; Predicted media response: 935,717 now, 951,366 recommended.</span></span>
+<span><span class="co">#&gt;  channel current_spend recommended_spend current_response recommended_response</span></span>
+<span><span class="co">#&gt;       tv        266978            243273           499338               478109</span></span>
+<span><span class="co">#&gt;    video         53248             52402            89588                88799</span></span>
+<span><span class="co">#&gt;   search         74560             96202           184621               208214</span></span>
+<span><span class="co">#&gt;   social         36716             47706           134033               153499</span></span>
+<span><span class="co">#&gt;  display         26937             18856            28137                22745</span></span>
+<span><span class="co">#&gt;    mroi</span></span>
+<span><span class="co">#&gt;  0.9355</span></span>
+<span><span class="co">#&gt;  0.9350</span></span>
+<span><span class="co">#&gt;  0.9489</span></span>
+<span><span class="co">#&gt;  1.5631</span></span>
+<span><span class="co">#&gt;  0.7638</span></span>
+<span><span class="co">#&gt; <span style="font-style: italic;">The recommended plan is in $plan.</span></span></span></code></pre></div>
+<p><code><a href="https://recipes.tidymodels.org/reference/step_normalize.html" class="external-link">step_normalize()</a></code>, used in the tuning recipes above,
+breaks that: a coefficient on a normalised column is per standard
+deviation, and has to be divided by the column’s <code>sd</code> from
+<code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> of that step first. With glmnet it is simpler to
+leave the step out, because glmnet standardises internally and reports
+coefficients on the original scale.</p>
+<p>The code assumes geometric carryover with the default
+<code>max_lag</code> and <code>normalise</code>; set any other choice in
+the spec’s <code>adstock</code> list too. A step with <code>by</code>
+learns one <code>reference</code> per group, so build one spec per
+geography.</p>
+</div>
+<div class="section level2">
 <h2 id="leakage-since-a-reviewer-will-ask">Leakage, since a reviewer will ask<a class="anchor" aria-label="anchor" href="#leakage-since-a-reviewer-will-ask"></a>
 </h2>
 <p>Under rolling-origin resampling, <code><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep()</a></code> re-runs on each

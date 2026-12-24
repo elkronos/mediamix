@@ -414,6 +414,102 @@ search covers five decays instead of one; give
 [`tune_bayes()`](https://tune.tidymodels.org/reference/tune_bayes.html)
 a larger `initial` and `iter` to match.
 
+## From a tuned recipe to returns and budgets
+
+[`marginal_roi()`](https://elkronos.github.io/mediamix/reference/marginal_roi.md),
+[`simulate_plan()`](https://elkronos.github.io/mediamix/reference/simulate_plan.md)
+and
+[`allocate_budget()`](https://elkronos.github.io/mediamix/reference/allocate_budget.md)
+take each channel’s transform as a `spec`, with `half_max` as an amount
+of adstocked media. A prepped recipe holds everything needed to build
+one. After tuning, that recipe is `extract_recipe(final_fit)`, where
+`final_fit` is the finalised workflow fitted to all the data; here fixed
+values stand in for the tuned ones:
+
+``` r
+
+north$week <- seq_len(nrow(north))
+final_rec <- recipe(revenue ~ ., data = north) |>
+  update_role(date, new_role = "index") |>
+  step_rm(geo) |>
+  step_adstock_channels(channels, index = "date",
+                        decay = c(tv = 0.8, video = 0.6, search = 0.2,
+                                  social = 0.5, display = 0.5)) |>
+  step_saturation(all_of(channels), half_max = 0.6, shape = 1) |>
+  prep()
+
+steps <- tidy(final_rec)
+adstock <- do.call(rbind, lapply(steps$number[steps$type == "adstock"],
+                                 function(i) tidy(final_rec, number = i)))
+saturation <- tidy(final_rec, number = steps$number[steps$type == "saturation"])
+
+spec <- lapply(stats::setNames(channels, channels), function(ch) {
+  a <- adstock[adstock$terms == ch, ]
+  s <- saturation[saturation$terms == ch, ]
+  list(adstock = list(decay = a$decay),
+       saturation = list(half_max = s$half_max * s$reference,
+                         shape = s$shape))
+})
+```
+
+The step’s `half_max` is a fraction of `reference`, so their product is
+the amount. The spec then reproduces the recipe’s columns exactly:
+
+``` r
+
+model_data <- juice(final_rec)
+all.equal(as.data.frame(transform_plan(north, spec)[channels]),
+          as.data.frame(model_data[channels]))
+#> [1] TRUE
+```
+
+The coefficients must be on the scale of those columns:
+
+``` r
+
+fit <- lm(revenue ~ . - date, data = model_data)
+marginal_roi(north, coef(fit), spec = spec)
+#>   channel  spend contribution   roi   mroi
+#> 1      tv 266978       499338 1.870 0.8484
+#> 2   video  53248        89588 1.682 0.9222
+#> 3  search  74560       184621 2.476 1.2396
+#> 4  social  36716       134033 3.651 1.9905
+#> 5 display  26937        28137 1.045 0.5792
+
+now <- colSums(north[channels])
+allocate_budget(north, spec, coef(fit), lower = 0.7 * now, upper = 1.3 * now,
+                steps = 100)
+#> ── Budget allocation
+#> A total of 458,439, in 100 increments of 1,375.32.
+#> Predicted media response: 935,717 now, 951,366 recommended.
+#>  channel current_spend recommended_spend current_response recommended_response
+#>       tv        266978            243273           499338               478109
+#>    video         53248             52402            89588                88799
+#>   search         74560             96202           184621               208214
+#>   social         36716             47706           134033               153499
+#>  display         26937             18856            28137                22745
+#>    mroi
+#>  0.9355
+#>  0.9350
+#>  0.9489
+#>  1.5631
+#>  0.7638
+#> The recommended plan is in $plan.
+```
+
+[`step_normalize()`](https://recipes.tidymodels.org/reference/step_normalize.html),
+used in the tuning recipes above, breaks that: a coefficient on a
+normalised column is per standard deviation, and has to be divided by
+the column’s `sd` from
+[`tidy()`](https://generics.r-lib.org/reference/tidy.html) of that step
+first. With glmnet it is simpler to leave the step out, because glmnet
+standardises internally and reports coefficients on the original scale.
+
+The code assumes geometric carryover with the default `max_lag` and
+`normalise`; set any other choice in the spec’s `adstock` list too. A
+step with `by` learns one `reference` per group, so build one spec per
+geography.
+
 ## Leakage, since a reviewer will ask
 
 Under rolling-origin resampling,
