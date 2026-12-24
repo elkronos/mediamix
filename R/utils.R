@@ -211,12 +211,18 @@
   }
   if (!is.double(v)) return(as.character(v))
   out <- as.character(v)
-  whole <- is.finite(v) & v == trunc(v) & abs(v) < 2^53
+  size <- abs(v)
+  whole <- is.finite(v) & v == trunc(v) & size < 1e22
   # Adding zero turns -0 into 0, which would otherwise print as "-0".
   out[whole] <- sprintf("%.0f", v[whole] + 0)
-  rest <- which(is.finite(v) & !whole)
-  inexact <- rest[as.numeric(out[rest]) != v[rest]]
-  out[inexact] <- sprintf("%.17g", v[inexact])
+  rest <- is.finite(v) & !whole
+  # Reading text back is exact on every machine only for sizes a power of ten
+  # up to 10^22 can scale. Some, such as Apple silicon, have no extra precision
+  # to go further, so sizes beyond that get all 17 digits without the check.
+  safe <- rest & size >= 1e-7 & size < 1e22
+  long <- rest & !safe
+  long[safe] <- as.numeric(out[safe]) != v[safe]
+  out[long] <- sprintf("%.17g", v[long])
   out
 }
 

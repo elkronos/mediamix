@@ -874,9 +874,9 @@ print.mm_paths <- function(x, ...) {
   secs
 }
 
-# Customer ids and channel codes as text, by the same rules as grouping keys: `as.character()`
-# writes large whole numbers as "1e+05", which no CRM key matches, and rounds
-# to 15 digits, which can merge two customers.
+# Customer ids and channel codes as text, by the same rules as grouping keys:
+# `as.character()` writes large whole numbers as "1e+05", which no CRM key
+# matches, and can round long ones, which can merge two customers.
 #' @keywords internal
 #' @noRd
 .mm_id_chr <- function(x) {
