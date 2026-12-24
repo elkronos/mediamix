@@ -397,11 +397,14 @@ path_diagnostics <- function(paths, n = 10) {
 #' @noRd
 .mm_path_strings <- function(p, sep, call = parent.frame()) {
   chans <- unique(p$channel)
-  clash <- chans[grepl(sep, chans, fixed = TRUE)]
+  # A name that ends like the start of `sep` also makes it ambiguous: with
+  # " > ", "x >" then "y" reads the same as "x" then "> y".
+  at <- regexpr(sep, paste0(chans, sep), fixed = TRUE)
+  clash <- chans[at != nchar(chans) + 1L]
   if (length(clash) > 0L) {
     cli::cli_abort(c(
-      "{.arg sep} {.val {sep}} occurs inside {length(clash)} channel \\
-       name{?s}, for example {.val {utils::head(clash, 3)}}.",
+      "{.arg sep} {.val {sep}} occurs inside or overlaps {length(clash)} \\
+       channel name{?s}, for example {.val {utils::head(clash, 3)}}.",
       i = "Choose a separator that no channel name contains, so that every \\
            path string splits back into its channels."
     ), call = call)

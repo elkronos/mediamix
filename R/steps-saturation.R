@@ -68,7 +68,8 @@
 #' it is set by the largest geography: a small one sits near the bottom of the
 #' curve and never saturates. With `by`, each group's reference comes from its
 #' own training rows. A group not seen during `prep()` uses the pooled
-#' reference, the one computed over every training row, with a warning. So
+#' reference, the one computed over every training row (or, where that is not
+#' positive, over the groups with a positive one), with a warning. So
 #' does a group whose own training values give no positive reference, such as
 #' one where a channel never ran; `prep()` warns about those.
 #'
@@ -89,7 +90,8 @@
 #' warning. The commonest way to produce negatives is a `step_normalize()`
 #' earlier in the recipe, which centres each column on its mean and therefore
 #' sends about half of every column below zero. Saturate first, or normalise
-#' something other than the media. Infinite values are an error.
+#' something other than the media. The reference level is learned from the
+#' values read the same way. Infinite values are an error.
 #'
 #' @section Tidying:
 #' `tidy()` returns a tibble with one row per selected column, or per column
@@ -218,7 +220,7 @@ prep.step_saturation <- function(x, training, info = NULL, ...) {
 
   refs <- vapply(col_names, function(cn) .mm_sat_ref(training[[cn]], x$ref),
                  numeric(1))
-  .mm_check_refs(refs, training, x$ref)
+  if (!grouped) .mm_check_refs(refs, training, x$ref)
 
   group_refs <- NULL
   if (grouped) {
@@ -231,6 +233,11 @@ prep.step_saturation <- function(x, training, info = NULL, ...) {
       r <- vapply(grp, function(rows) .mm_sat_ref(v[rows], x$ref), numeric(1),
                   USE.NAMES = FALSE)
       bad <- !is.finite(r) | r <= 0
+      # A channel that ran in a few groups can have a pooled quantile of zero.
+      # The pooled level is then taken over the groups that have one.
+      if (!isTRUE(refs[[cn]] > 0) && !all(bad)) {
+        refs[[cn]] <- .mm_sat_ref(v[unlist(grp[!bad])], x$ref)
+      }
       if (any(bad)) {
         fallback <- c(fallback,
                       sprintf("%s in %s", cn, .mm_show_key(names(grp)[bad])))
@@ -238,6 +245,7 @@ prep.step_saturation <- function(x, training, info = NULL, ...) {
       }
       group_refs[, cn] <- r
     }
+    .mm_check_refs(refs, training, x$ref)
     if (length(fallback) > 0L) {
       cli::cli_warn(c(
         "Using the pooled reference level for {length(fallback)} column and \\
@@ -407,8 +415,10 @@ tunable.step_saturation <- function(x, ...) {
 #' @noRd
 .mm_sat_ref <- function(v, ref) {
   v <- as.numeric(v)
-  v <- v[is.finite(v)]
-  if (length(v) == 0L) return(NA_real_)
+  if (!any(is.finite(v))) return(NA_real_)
+  # Read as bake() reads them, or the reference would be on another scale.
+  v[is.na(v)] <- 0
+  v <- pmax(v, 0)
   switch(ref,
          max = max(v),
          q99 = unname(stats::quantile(v, 0.99)),

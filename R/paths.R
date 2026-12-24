@@ -14,9 +14,12 @@
 #' @param conversion Name of a column flagging conversion events, as a string,
 #'   or `NULL`. Logical, numeric where non-zero means converted, or character
 #'   holding numbers or `"true"`/`"false"`, `"yes"`/`"no"`, `"t"`/`"f"`,
-#'   `"y"`/`"n"`. Any other character value is an error.
+#'   `"y"`/`"n"`. Any other character value is an error. A missing or blank
+#'   value means not converted.
 #' @param value Name of a column holding conversion value (revenue), as a
-#'   string, or `NULL`. Only read on rows where `conversion` is true.
+#'   string, or `NULL`. Only read on rows where `conversion` is true. A
+#'   conversion with a missing value adds nothing to credited value, and a
+#'   message says how many there are.
 #' @param lookback Maximum age of a touchpoint relative to the end of its
 #'   journey. Touches older than this are dropped. `NULL` (the default) or
 #'   `Inf` keeps everything. Numeric, interpreted in `units`, or a `difftime`.
@@ -339,10 +342,15 @@ build_paths <- function(events,
     cli::cli_abort("{.arg timestamp} column {.val {cols$timestamp}} contains \\
                     missing values.")
   }
+  if (any(is.infinite(as.numeric(ts)))) {
+    cli::cli_abort("{.arg timestamp} column {.val {cols$timestamp}} contains \\
+                    infinite values.")
+  }
   dt <- data.table::data.table(
     .row_id = seq_len(n_events_in),
     id = ids,
-    channel = as.character(events[[cols$channel]]),
+    # By the rules for ids, so that long numeric campaign codes stay apart.
+    channel = .mm_id_chr(events[[cols$channel]]),
     timestamp = ts
   )
   time_num <- .mm_index_numeric(dt$timestamp)
@@ -395,6 +403,15 @@ build_paths <- function(events,
     }
   }
 
+  n_unvalued <- sum(is.na(dt$value) & dt$conversion == 1L)
+  if (!is.null(cols$value) && n_unvalued > 0L) {
+    cli::cli_inform(c(
+      "{n_unvalued} conversion event{?s} {?has/have} no value in column \\
+       {.val {cols$value}}.",
+      i = "Each counts as a conversion and adds nothing to the credited value."
+    ))
+  }
+
   if (!is.null(gap) && !"gap" %in% split_on) {
     cli::cli_warn(c(
       '{.arg gap} was supplied but {.arg split_on} does not include "gap".',
@@ -418,7 +435,7 @@ build_paths <- function(events,
   lab <- unique(ch)
   code <- match(ch, lab)
   lab_direct <- is.na(lab) |
-    tolower(trimws(ifelse(is.na(lab), "", lab))) %in% tolower(trimws(direct_labels))
+    tolower(trimws(ifelse(is.na(lab), "", lab))) %in% tolower(trimws(.mm_id_chr(direct_labels)))
   is_direct <- lab_direct[code]
   n_direct <- sum(is_direct)
   if (direct == "label") {
@@ -564,7 +581,7 @@ build_paths <- function(events,
   # --- lookback --------------------------------------------------------------
   if (!is.null(lookback)) {
     lb <- .mm_time_amount(lookback, units, scale, "lookback", is_calendar)
-    dt <- dt[.t >= (anchor - lb)]
+    dt <- dt[anchor - .t <= lb + .mm_time_slack(.t, lb)]
     if (nrow(dt) == 0L) {
       cli::cli_warn(c(
         "The lookback window removed every touchpoint.",
@@ -717,6 +734,7 @@ print.mm_paths <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .mm_parse_time <- function(x, nm, tz, format = NULL, call = parent.frame()) {
+  .mm_check_tz(tz, call = call)
   s <- trimws(x)
   s[!is.na(s) & !nzchar(s)] <- NA_character_
   out <- rep(NA_real_, length(s))
@@ -815,6 +833,28 @@ print.mm_paths <- function(x, ...) {
   .POSIXct(out, tz = tz)
 }
 
+# strptime() reads an unknown time zone as UTC without saying so. Names come
+# from the system's list; a POSIX rule such as "EST5EDT" holds a digit.
+#' @keywords internal
+#' @noRd
+.mm_check_tz <- function(tz, call = parent.frame()) {
+  if (!.mm_is_string(tz)) {
+    cli::cli_abort("{.arg tz} must be one time zone name, not \\
+                    {.obj_type_friendly {tz}}.", call = call)
+  }
+  known <- tryCatch(suppressWarnings(OlsonNames()),
+                    error = function(e) character(0))
+  # A leading colon is allowed by POSIX and changes nothing.
+  if (length(known) == 0L || sub("^:", "", tz) %in% c("", known) || grepl("[0-9]", tz) ||
+      toupper(tz) %in% c("UTC", "GMT")) {
+    return(invisible(tz))
+  }
+  cli::cli_abort(c(
+    "{.arg tz} {.val {tz}} is not a time zone this system knows.",
+    i = "See {.fn OlsonNames} for the names, such as {.val Europe/Berlin}."
+  ), call = call)
+}
+
 # Seconds east of UTC for ISO 8601 offsets: "Z", "UTC", "+02", "+0200",
 # "-05:30". An out-of-range offset gives NA.
 #' @keywords internal
@@ -834,7 +874,7 @@ print.mm_paths <- function(x, ...) {
   secs
 }
 
-# Customer ids as text, by the same rules as grouping keys: `as.character()`
+# Customer ids and channel codes as text, by the same rules as grouping keys: `as.character()`
 # writes large whole numbers as "1e+05", which no CRM key matches, and rounds
 # to 15 digits, which can merge two customers.
 #' @keywords internal
@@ -949,6 +989,15 @@ print.mm_paths <- function(x, ...) {
   cli::cli_abort("Column {.val {nm}} must be numeric.", call = call)
 }
 
+# How far a difference between two times may exceed `amount` through rounding
+# alone, so that a touch exactly on a boundary is judged to be on it.
+#' @keywords internal
+#' @noRd
+.mm_time_slack <- function(t, amount) {
+  if (!is.finite(amount) || length(t) == 0L) return(0)
+  4 * .Machine$double.eps * max(abs(t), amount)
+}
+
 # The first row of each journey, for rows sorted by customer and time: each
 # customer's first event and, within a customer, the event after a conversion
 # or after more than `gap_num` of inactivity, as `split_on` asks.
@@ -962,7 +1011,7 @@ print.mm_paths <- function(x, ...) {
       starts[-1L] <- starts[-1L] | conversion[-n] == 1L
     }
     if ("gap" %in% split_on) {
-      starts[-1L] <- starts[-1L] | diff(t) > gap_num
+      starts[-1L] <- starts[-1L] | diff(t) > gap_num + .mm_time_slack(t, gap_num)
     }
   }
   starts
@@ -1084,6 +1133,10 @@ print.mm_paths <- function(x, ...) {
       "{.arg paths} is missing {length(missing_cols)} structural column{?s}.",
       x = "Missing: {.val {missing_cols}}."
     ), call = call)
+  }
+  # A factor would be read by its codes once combined with other labels.
+  for (nm in c("path_id", "channel")) {
+    if (is.factor(paths[[nm]])) paths[[nm]] <- as.character(paths[[nm]])
   }
   if (nrow(paths) == 0L) return(paths)
 

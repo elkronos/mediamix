@@ -106,7 +106,8 @@ Without \code{by}, the reference level is computed over every row, so on a panel
 it is set by the largest geography: a small one sits near the bottom of the
 curve and never saturates. With \code{by}, each group's reference comes from its
 own training rows. A group not seen during \code{prep()} uses the pooled
-reference, the one computed over every training row, with a warning. So
+reference, the one computed over every training row (or, where that is not
+positive, over the groups with a positive one), with a warning. So
 does a group whose own training values give no positive reference, such as
 one where a channel never ran; \code{prep()} warns about those.
 }
@@ -131,7 +132,8 @@ treated as zero spend, and negative values are clamped to zero with a
 warning. The commonest way to produce negatives is a \code{step_normalize()}
 earlier in the recipe, which centres each column on its mean and therefore
 sends about half of every column below zero. Saturate first, or normalise
-something other than the media. Infinite values are an error.
+something other than the media. The reference level is learned from the
+values read the same way. Infinite values are an error.
 }
 
 \section{Tidying}{

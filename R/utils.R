@@ -88,6 +88,19 @@
   as.integer(x)
 }
 
+# Does a series vary by no more than rounding error? Uses the tolerance of
+# fit_ols() and lm(): a spread under a ten-millionth of the values' size. A
+# test for exact equality misses a steady spend computed as rate times days.
+#' @keywords internal
+#' @noRd
+.mm_is_constant <- function(x) {
+  x <- x[is.finite(x)]
+  size <- if (length(x) > 0L) max(abs(x)) else 0
+  if (size == 0) return(TRUE)
+  x <- x / size
+  sum((x - mean(x))^2) <= 1e-14 * sum(x^2)
+}
+
 # A number written with enough digits to tell it from its neighbours, so a
 # message never reports 2.9999999999999996 as 3.
 #' @keywords internal

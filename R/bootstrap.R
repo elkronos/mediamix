@@ -64,7 +64,7 @@
 #'
 #' @return An object of class `mm_bootstrap`: a data frame with one row per
 #'   element of the statistic and columns `term`, `estimate` (on the original
-#'   data), `lower`, `upper` (percentile interval) and `std_error`, with the
+#'   rows, group by group and, with `index`, in period order), `lower`, `upper` (percentile interval) and `std_error`, with the
 #'   replicate matrix attached as the attribute `"replicates"` (one row per
 #'   replicate, one column per term). Replicates in which `statistic` failed
 #'   are dropped and counted in a message that quotes the first error. Each
@@ -73,8 +73,8 @@
 #'   counted per term in a message.
 #'
 #'   Subsetting the rows keeps the replicate matrix in step with the terms.
-#'   Removing one of the five columns returns a plain data frame, as do
-#'   `as.data.frame()` and, with the broom column names `std.error`, `conf.low`
+#'   Removing one of the five columns or repeating a term returns a plain data
+#'   frame, as do `rbind()`, `as.data.frame()` and, with the broom column names `std.error`, `conf.low`
 #'   and `conf.high`, `tidy()`.
 #'
 #' @details
@@ -127,7 +127,7 @@
 #' For the mean of 156 values from an AR(1) process, nominal 90% intervals
 #' from 200 replicates covered the true mean in about 81% of 2,000 simulated
 #' series when the autocorrelation was 0.5 and blocks were 6 rows long, and in
-#' about 71% when it was 0.8, rising to about 75% with blocks of 13 rows.
+#' about 68% when it was 0.8, rising to about 75% with blocks of 13 rows.
 #' Circular blocks gave much the same figures. Read the intervals as a lower
 #' bound on the uncertainty.
 #'
@@ -270,7 +270,14 @@ block_bootstrap <- function(data, statistic, times = 200L, block_length = NULL,
     }), use.names = FALSE)
   }
 
-  est <- statistic(data)
+  # The estimate is computed on the rows laid out as every replicate's are:
+  # group by group, in period order. Otherwise a statistic that depends on row
+  # order, such as an autocorrelation, would not match its own replicates.
+  in_order <- unlist(lapply(units, function(u) {
+    lapply(u$lookups, function(lk) lk[!is.na(lk)])
+  }), use.names = FALSE)
+  est <- statistic(if (identical(in_order, seq_len(n))) data else
+    data[in_order, , drop = FALSE])
   if (!is.numeric(est) || length(est) == 0L) {
     cli::cli_abort("{.arg statistic} must return a numeric vector.")
   }
@@ -408,6 +415,16 @@ as.data.frame.mm_bootstrap <- function(x, row.names = NULL, optional = FALSE,
 `[.mm_bootstrap` <- function(x, i, j, ..., drop) {
   out <- NextMethod()
   .mm_boot_restore(out, x)
+}
+
+#' @export
+rbind.mm_bootstrap <- function(..., deparse.level = 1) {
+  # Each summary has its own replicates, level and block length, and the
+  # header can describe only one.
+  parts <- lapply(list(...), function(p) {
+    if (inherits(p, "mm_bootstrap")) .mm_boot_plain(p) else p
+  })
+  do.call(rbind, parts)
 }
 
 #' @exportS3Method generics::tidy
@@ -582,7 +599,7 @@ dplyr_reconstruct.mm_bootstrap <- function(data, template) {
   reps <- attr(template, "replicates", exact = TRUE)
   core <- c("term", "estimate", "lower", "upper", "std_error")
   if (!all(core %in% names(out)) || !is.matrix(reps) ||
-      anyNA(match(out$term, colnames(reps)))) {
+      anyDuplicated(out$term) > 0L || anyNA(match(out$term, colnames(reps)))) {
     return(.mm_boot_plain(out))
   }
   for (a in .mm_boot_attrs()) attr(out, a) <- attr(template, a, exact = TRUE)

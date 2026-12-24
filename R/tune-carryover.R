@@ -322,7 +322,7 @@ tune_carryover <- function(x, y,
   .mm_check_flag(warm_start, "warm_start")
   .mm_check_flag(save_pred, "save_pred")
   n <- length(x)
-  if (all(x == x[1L])) {
+  if (.mm_is_constant(x)) {
     cli::cli_abort(c(
       "{.arg x} is constant.",
       i = "A series that never changes carries no information about carryover."
@@ -937,6 +937,12 @@ tidy.mm_carryover <- function(x, ...) {
     if (is.null(first_error)) first_error <<- msg
   }
   score <- function(a, p) {
+    # A period whose KPI is missing cannot be scored, whatever the metric does
+    # with missing values.
+    known <- is.finite(a)
+    a <- a[known]
+    p <- p[known]
+    if (length(a) == 0L) return(NA_real_)
     v <- tryCatch(metric_fn(a, p), error = function(e) e)
     if (inherits(v, "error")) {
       note(paste0("`metric_fn` failed: ", conditionMessage(v)))
@@ -946,6 +952,7 @@ tidy.mm_carryover <- function(x, ...) {
       note("`metric_fn` did not return a single number.")
       return(NA_real_)
     }
+    if (!is.finite(v)) note("`metric_fn` returned a missing or infinite value.")
     as.numeric(v)
   }
 
@@ -1057,8 +1064,8 @@ tidy.mm_carryover <- function(x, ...) {
   cli::cli_abort(c(
     "Every grid point produced a missing metric{what}.",
     x = "First failure: {first}",
-    i = "Check that {.arg fit_fn} and {.arg predict_fn} work on a single \\
-         fold."
+    i = "Check that {.arg fit_fn}, {.arg predict_fn} and {.arg metric_fn} \\
+         work on a single fold."
   ), call = call)
 }
 
@@ -1126,7 +1133,9 @@ tidy.mm_carryover <- function(x, ...) {
   if (any(decays < 0 | decays > 1)) {
     cli::cli_abort("{.arg decays} must lie in {.code [0, 1]}.", call = call)
   }
-  unique(as.numeric(decays))
+  # seq() can miss a typed value by a rounding error, as 0.3 does.
+  decays <- as.numeric(decays)
+  decays[!duplicated(signif(decays, 12))]
 }
 
 # Which parts of a selection sit on an edge of the grid that was searched.
