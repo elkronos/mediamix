@@ -701,6 +701,55 @@ test_that("allocations print, convert to a data frame and tidy", {
   expect_identical(generics::tidy(res), res$allocation)
 })
 
+test_that("printing an allocation names only the channels that move by more than half", {
+  # cli wraps long lines, which would split the phrases looked for.
+  old <- options(cli.width = 500)
+  on.exit(options(old))
+  shown <- function(current, recommended) {
+    res <- structure(list(
+      allocation = data.frame(
+        channel = c("aa", "bb", "cc"), current_spend = current,
+        recommended_spend = recommended, current_response = 1,
+        recommended_response = 1, mroi = 1
+      ),
+      total = sum(recommended), step = 1, steps = 10L
+    ), class = "mm_allocation")
+    out <- NULL
+    capture.output(out <- capture.output(print(res), type = "message"))
+    paste(out, collapse = " ")
+  }
+  big <- shown(c(100, 100, 100), c(170, 90, 40))
+  expect_match(big, "aa (+70%)", fixed = TRUE)
+  expect_match(big, "cc (-60%)", fixed = TRUE)
+  expect_no_match(big, "bb (", fixed = TRUE)
+  expect_match(shown(c(100, 100, 100), c(0, 150, 150)), "aa (-100%)",
+               fixed = TRUE)
+  # Exactly half, and a channel dark now, give no note.
+  expect_no_match(shown(c(100, 100, 0), c(150, 50, 0)), "more than half")
+})
+
+test_that("a state in the spec plans a later stretch as the whole series would", {
+  # Carryover in flight at the start of the plan enters through `state`, so the
+  # stretch responds as it does inside the full series, for any kernel length.
+  data(mm_weekly, envir = environment())
+  panel <- mm_weekly[order(mm_weekly$geo, mm_weekly$date), ]
+  later <- panel$date >= as.Date("2025-10-01")
+  past <- panel[!later, ]
+  plan <- panel[later, ]
+  for (max_lag in c(Inf, 8)) {
+    entry <- list(adstock = list(decay = 0.8, max_lag = max_lag),
+                  saturation = list(half_max = 2000, shape = 1.6))
+    whole <- transform_plan(panel, list(tv = entry), by = "geo")$tv[later]
+    entry$adstock$state <- adstock_state(past$tv, decay = 0.8,
+                                         max_lag = max_lag, by = past$geo)
+    res <- simulate_plan(plan, list(tv = entry), c(tv = 3), by = "geo")
+    expect_equal(res$response, 3 * sum(whole))
+    best <- allocate_budget(plan, list(tv = entry), c(tv = 3), by = "geo",
+                            steps = 5)
+    expect_equal(best$allocation$current_response, res$response)
+  }
+})
+
 # ---- plot.mm_allocation() ---------------------------------------------------------
 
 test_that("the allocation plot restores par, leaves the RNG alone and returns x invisibly", {

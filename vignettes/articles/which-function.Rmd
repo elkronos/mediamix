@@ -128,7 +128,9 @@ fit, is there as `tune_carryover()`'s default model.
 | Move spend between two channels, keeping each one's flighting | `reallocate()` |
 | Set up a move in one region only, as a geo test | `reallocate()` with `by`, and `amount` named by region |
 | Split a total budget to maximise the predicted response | `allocate_budget()` with `total` |
-| Keep each channel's spend within limits | `allocate_budget()` with `lower` and `upper` |
+| Keep each channel's spend within limits, as any real recommendation should | `allocate_budget()` with `lower` and `upper` |
+| Plan future periods, with past carryover still in flight | `adstock_state()` as `state` in each `spec` entry, with `extend` |
+| Plan with transforms tuned in a recipe | Build `spec` from `tidy()` of the recipe's steps, as in `vignette("tidymodels")` |
 | Plot an allocation | `plot()` on the result; see `plot.mm_allocation()` |
 
 ## Build journeys

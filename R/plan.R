@@ -113,6 +113,10 @@ transform_plan <- function(plan, spec, by = NULL) {
 #' response between two plans is the difference in the KPI the model predicts
 #' for them. The sum of `response_change` is the total gain or loss.
 #'
+#' A plan is transformed from a cold start. For a plan of future periods, give
+#' each channel's `adstock` list the `state` left by the spend before it; see
+#' *Planning future periods* in [allocate_budget()].
+#'
 #' Two plans of different lengths can be compared, since each response is a
 #' total; compare plans over the same periods for a like-for-like answer.
 #'

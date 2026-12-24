@@ -67,6 +67,10 @@ controls, which a change of media plan does not move, so the difference in
 response between two plans is the difference in the KPI the model predicts
 for them. The sum of \code{response_change} is the total gain or loss.
 
+A plan is transformed from a cold start. For a plan of future periods, give
+each channel's \code{adstock} list the \code{state} left by the spend before it; see
+\emph{Planning future periods} in \code{\link[=allocate_budget]{allocate_budget()}}.
+
 Two plans of different lengths can be compared, since each response is a
 total; compare plans over the same periods for a like-for-like answer.
 }

@@ -255,6 +255,10 @@
   bounds, by dynamic programming on a grid of spend levels, with a `plot()`
   method. `marginal_roi(spec =)` takes a data frame of spend and returns one
   row per channel.
+* Printing an `allocate_budget()` result names the channels whose budget would
+  change by more than half. The search follows estimation error, so an unbounded
+  split can do worse than the current one; `?allocate_budget` has a new section
+  on setting bounds, with simulation results.
 * `from_robyn()` converts one channel's Robyn hyperparameters (geometric
   `theta`, Weibull CDF `shape` and `scale`, Hill `alpha` and `gamma`) into
   `media_transform()` arguments that reproduce Robyn's transformed series.
@@ -343,6 +347,10 @@
 
 ## Documentation
 
+* How to plan future periods with past carryover still in flight, in
+  `?allocate_budget` and the FAQ, and how to turn a tuned recipe into the `spec`
+  that the return and budget functions take, in `vignette("tidymodels")`. The
+  budget examples now set bounds.
 * New articles: an index from tasks to functions, answers to common
   questions, and a guide to moving a Robyn model to mediamix, whose worked
   example reproduces Robyn's transformed series.
