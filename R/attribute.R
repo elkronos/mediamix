@@ -353,7 +353,7 @@ attribution_spread <- function(attribution) {
 #' @noRd
 .mm_attribute_rules <- function(paths, rules, first_weight, last_weight,
                                 decay, period, has_value, warn = TRUE) {
-  touch_tab <- table(paths$channel)
+  touch_tab <- table(paths$channel, exclude = NULL)
   touch_lab <- names(touch_tab)
   heuristic <- setdiff(rules, "markov")
   credit <- matrix(0, nrow(paths), length(heuristic),
@@ -500,8 +500,16 @@ attribution_spread <- function(attribution) {
   cols <- .mm_plain_cols(paths, by)
   key <- .mm_paste_key(cols)
   first <- which(!duplicated(key))
-  first <- first[do.call(order, c(unname(lapply(cols, `[`, first)),
-                                  list(method = "radix")))]
+  # order() reads the raw bits of a 64-bit integer, so those sort by rank.
+  sorts <- lapply(cols, function(v) {
+    v <- v[first]
+    if (inherits(v, "integer64")) {
+      data.table::frankv(v, ties.method = "dense")
+    } else {
+      v
+    }
+  })
+  first <- first[do.call(order, c(unname(sorts), list(method = "radix")))]
   rows <- split(seq_len(nrow(paths)), factor(key, levels = key[first]))
   values <- cols[first, , drop = FALSE]
   rownames(values) <- NULL

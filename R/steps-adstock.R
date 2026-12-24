@@ -432,6 +432,7 @@ prep.step_adstock <- function(x, training, info = NULL, ...) {
     vector("list", length(grp)), names(grp)
   )
   seeds <- if (steady) history else NULL
+  index_kind <- .mm_index_kind(training[[x$index]])
   irregular <- character(0)
   for (i in seq_along(grp)) {
     rows <- grp[[i]]
@@ -456,6 +457,8 @@ prep.step_adstock <- function(x, training, info = NULL, ...) {
                                        params$max_lag, s))
     }, values, starts)
   }
+
+  attr(history, "index_kind") <- index_kind
 
   if (any(!is.finite(periods))) {
     cli::cli_warn(c(
@@ -523,6 +526,7 @@ bake.step_adstock <- function(object, new_data, ...) {
   }
 
   grouped <- .mm_has_by(object$by)
+  .mm_check_index_kind(new_data[[object$index]], object)
   idx <- .mm_index_numeric(new_data[[object$index]], object$index)
   grp <- .mm_step_groups(new_data, object$by)
   .mm_check_index_finite(idx, grp, grouped, object$index)
@@ -829,6 +833,32 @@ tunable.step_adstock <- function(x, ...) {
     )
   }
   invisible(period)
+}
+
+# What the numbers of a time index count: days for a Date, seconds for a
+# date-time, or the index's own units.
+#' @keywords internal
+#' @noRd
+.mm_index_kind <- function(index) {
+  if (inherits(index, "POSIXct")) "date-time" else
+    if (inherits(index, "Date")) "date" else "number"
+}
+
+# New data whose index is of another kind than the training data's cannot be
+# placed after it: 19,800 days read as seconds falls in 1970, before every
+# training row. A step prepared before the kind was stored is not checked.
+#' @keywords internal
+#' @noRd
+.mm_check_index_kind <- function(index, object, call = parent.frame()) {
+  was <- attr(object$history, "index_kind", exact = TRUE)
+  now <- .mm_index_kind(index)
+  if (is.null(was) || identical(was, now)) return(invisible(NULL))
+  cli::cli_abort(c(
+    "Column {.val {object$index}} is a {now} in the new data and was a \\
+     {was} in the training data.",
+    i = "The two can count time in different units, which would lose the \\
+         carryover. Convert the column to the training data's class."
+  ), call = call)
 }
 
 # `period` in the units .mm_index_numeric() gives the index: days for a Date,

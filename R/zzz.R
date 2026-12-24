@@ -85,6 +85,8 @@
 #' @keywords internal
 #' @noRd
 .mm_check_media_finite <- function(data, cols, call = parent.frame()) {
+  # recipes checks column types in prep() but not in bake().
+  .mm_load_int64(.mm_plain_cols(data, cols), call = call)
   has_inf <- cols[vapply(cols, function(cn) {
     v <- data[[cn]]
     is.numeric(v) && any(is.infinite(v))

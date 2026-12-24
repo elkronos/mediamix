@@ -40,10 +40,13 @@ be \code{POSIXct}, \code{Date}, numeric (a period index), or character. See
 \item{conversion}{Name of a column flagging conversion events, as a string,
 or \code{NULL}. Logical, numeric where non-zero means converted, or character
 holding numbers or \code{"true"}/\code{"false"}, \code{"yes"}/\code{"no"}, \code{"t"}/\code{"f"},
-\code{"y"}/\code{"n"}. Any other character value is an error.}
+\code{"y"}/\code{"n"}. Any other character value is an error. A missing or blank
+value means not converted.}
 
 \item{value}{Name of a column holding conversion value (revenue), as a
-string, or \code{NULL}. Only read on rows where \code{conversion} is true.}
+string, or \code{NULL}. Only read on rows where \code{conversion} is true. A
+conversion with a missing value adds nothing to credited value, and a
+message says how many there are.}
 
 \item{lookback}{Maximum age of a touchpoint relative to the end of its
 journey. Touches older than this are dropped. \code{NULL} (the default) or

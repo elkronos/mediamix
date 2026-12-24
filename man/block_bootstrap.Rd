@@ -87,7 +87,7 @@ and must not rely on functions or data defined in your session.}
 \value{
 An object of class \code{mm_bootstrap}: a data frame with one row per
 element of the statistic and columns \code{term}, \code{estimate} (on the original
-data), \code{lower}, \code{upper} (percentile interval) and \code{std_error}, with the
+rows, group by group and, with \code{index}, in period order), \code{lower}, \code{upper} (percentile interval) and \code{std_error}, with the
 replicate matrix attached as the attribute \code{"replicates"} (one row per
 replicate, one column per term). Replicates in which \code{statistic} failed
 are dropped and counted in a message that quotes the first error. Each
@@ -96,8 +96,8 @@ is finite; missing or infinite values stay in the replicate matrix and are
 counted per term in a message.
 
 Subsetting the rows keeps the replicate matrix in step with the terms.
-Removing one of the five columns returns a plain data frame, as do
-\code{as.data.frame()} and, with the broom column names \code{std.error}, \code{conf.low}
+Removing one of the five columns or repeating a term returns a plain data
+frame, as do \code{rbind()}, \code{as.data.frame()} and, with the broom column names \code{std.error}, \code{conf.low}
 and \code{conf.high}, \code{tidy()}.
 }
 \description{
@@ -161,7 +161,7 @@ than their nominal level, and the shortfall grows with the autocorrelation.
 For the mean of 156 values from an AR(1) process, nominal 90\% intervals
 from 200 replicates covered the true mean in about 81\% of 2,000 simulated
 series when the autocorrelation was 0.5 and blocks were 6 rows long, and in
-about 71\% when it was 0.8, rising to about 75\% with blocks of 13 rows.
+about 68\% when it was 0.8, rising to about 75\% with blocks of 13 rows.
 Circular blocks gave much the same figures. Read the intervals as a lower
 bound on the uncertainty.
 

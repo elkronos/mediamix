@@ -260,14 +260,17 @@ diagnose_media <- function(data, media, spend = NULL, impressions = NULL,
     sub <- live[rows, , drop = FALSE]
     keep <- vapply(sub, function(z) {
       z <- z[is.finite(z)]
-      length(z) > 1L && stats::sd(z) > 0
+      length(z) > 1L && !.mm_is_constant(z)
     }, logical(1))
+    # Fewer than two values say nothing about variation, unlike a constant
+    # channel, which `variation` reports.
+    sparse <- names(sub)[vapply(sub, function(z) sum(is.finite(z)) < 2L,
+                                logical(1))]
     sub <- sub[, keep, drop = FALSE]
-    if (ncol(sub) == 0L) return(NULL)
-    if (nrow(sub) <= ncol(sub) + 1L) {
-      return(if (ncol(sub) > 1L) "short")
+    if (nrow(sub) <= ncol(sub) + 1L || ncol(sub) == 0L) {
+      return(if (ncol(sub) > 1L || length(sparse) > 0L) "short")
     }
-    list(cor = suppressWarnings(stats::cor(sub, use = "pairwise.complete.obs")),
+    list(sparse = sparse, cor = suppressWarnings(stats::cor(sub, use = "pairwise.complete.obs")),
          vif = .mm_vif(sub))
   })
   skipped <- names(per_group_stats)[vapply(per_group_stats, is.character,
@@ -302,9 +305,9 @@ diagnose_media <- function(data, media, spend = NULL, impressions = NULL,
         paste(.mm_show_key(utils::head(skipped, 6L)), collapse = ", ")))
     }
     # The channels in `vif` all vary, so an NA there means that missing values
-    # left too few complete rows.
+    # left too few complete rows. `sparse` channels have at most one value.
     blank <- lapply(per_group_stats, function(st) {
-      if (length(st$vif) > 1L) names(st$vif)[is.na(st$vif)]
+      c(if (length(st$vif) > 1L) names(st$vif)[is.na(st$vif)], st$sparse)
     })
     if (length(unlist(blank)) > 0L) {
       affected <- sum(lengths(blank) > 0L)
@@ -470,7 +473,7 @@ tidy.mm_diagnosis <- function(x, ...) {
     if (inherits(fit, "try-error")) next
     ss_res <- sum(fit$residuals^2)
     ss_tot <- sum((y[ok] - mean(y[ok]))^2)
-    if (ss_tot <= 0) next
+    if (.mm_is_constant(y[ok])) next
     r2 <- 1 - ss_res / ss_tot
     vif[i] <- if (r2 >= 1 - 1e-10) Inf else 1 / (1 - r2)
   }

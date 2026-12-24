@@ -65,6 +65,11 @@
 #' attribute to media". Reporting it as organic demand makes a marketing mix
 #' deliverable look more precise than it is.
 #'
+#' Only the column's own coefficient is counted. When another term reads the
+#' same column, such as `tv:region` or `I(tv^2)`, its effect is not in the
+#' channel's contribution, and a warning names the term. Give each such term
+#' its own column of `media`, named after its coefficient, to count it.
+#'
 #' Contributions inherit whatever the model's identification is worth. If two
 #' channels are collinear the split between them is arbitrary even when the
 #' total is well estimated, and if the model dropped a coefficient outright
@@ -153,6 +158,8 @@ contributions <- function(media, model, intercept = NULL, index = NULL,
   if (n == 0L) cli::cli_abort("{.arg media} has no rows.")
   bare <- is.numeric(model) && !is.null(names(model))
   cf <- .mm_coefficients(model)
+  cf_all <- cf
+  coef_text <- names(cf)
   # A coefficient for a name that needed backticks in the formula, such as
   # `TV Spend`, keeps them; the column it came from does not have them.
   names(cf) <- gsub("`", "", names(cf), fixed = TRUE)
@@ -172,6 +179,23 @@ contributions <- function(media, model, intercept = NULL, index = NULL,
       i = "Coefficients: {.val {utils::head(names(cf), 8)}}.",
       i = "Pass the transformed regressors under the names the model was \\
            fitted with."
+    ))
+  }
+  partial <- .mm_partial_terms(coef_text[is.finite(cf_all)], known)
+  if (length(partial) > 0L) {
+    counted <- if (bare) {
+      "is not counted anywhere in the result"
+    } else {
+      "is in {.val (baseline)}, not in the channel"
+    }
+    cli::cli_warn(c(
+      paste0("{length(partial)} model term{?s} also use{?s/} a media column. ",
+             "{?Its/Their} effect ", counted,
+             ": {.val {utils::head(partial, 6)}}."),
+      i = "A channel's contribution is its own coefficient times its column, \\
+           so an interaction or a power of it is not counted.",
+      i = "To count it, build each term as a column of {.arg media}, named \\
+           after its coefficient, and add up the channel's rows."
     ))
   }
   aliased <- known[!is.finite(cf[known])]
@@ -298,6 +322,30 @@ contributions <- function(media, model, intercept = NULL, index = NULL,
   rownames(out) <- NULL
   class(out) <- c("mm_contributions", "data.frame")
   out
+}
+
+# Coefficients other than a media column's own whose term reads that column:
+# `tv:geosouth`, `tv:price`, `I(tv^2)` or `poly(tv, 2)1`. A media column of
+# that name counts the term, so it is not listed. `text` holds the coefficient
+# names as the model writes them, back-ticks included. An offset or a random
+# slope has no coefficient here and is not seen.
+#' @keywords internal
+#' @noRd
+.mm_partial_terms <- function(text, media) {
+  plain <- function(x) gsub("`", "", x, fixed = TRUE)
+  uses <- function(part) {
+    if (plain(part) %in% media) return(TRUE)
+    if (!grepl("(", part, fixed = TRUE)) return(FALSE)
+    # A basis or a factor writes its level after the call.
+    call <- sub("\\)[^)]*$", ")", part)
+    vars <- tryCatch(all.vars(str2lang(call)), error = function(e) NULL)
+    any(vars %in% media)
+  }
+  text <- setdiff(text, "(Intercept)")
+  reads <- vapply(strsplit(text, ":", fixed = TRUE), function(parts) {
+    any(vapply(parts, uses, logical(1)))
+  }, logical(1))
+  setdiff(plain(text)[reads], media)
 }
 
 # The model's prediction for the rows of `media`, on the scale contributions

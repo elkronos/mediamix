@@ -145,7 +145,7 @@ test_that("allocate_budget() keeps an allowed plan it cannot beat", {
 
 test_that("contributions() warns when the model's response is transformed", {
   set.seed(5)
-  d <- data.frame(tv = runif(40), pop = 2)
+  d <- data.frame(tv = runif(40), pop = 2, price = runif(40))
   d$revenue <- exp(5 + d$tv + rnorm(40, 0, 0.1))
   for (f in list(log(revenue) ~ tv, I(revenue^0.5) ~ tv, 1 / revenue ~ tv,
                  base::log(revenue) ~ tv, scale(revenue) ~ tv,
@@ -153,7 +153,7 @@ test_that("contributions() warns when the model's response is transformed", {
                  revenue * revenue ~ tv)) {
     expect_warning(contributions(d["tv"], lm(f, d)), "on that scale")
   }
-  for (f in list(revenue ~ tv + exp(tv), I(revenue / 1000) ~ tv,
+  for (f in list(revenue ~ tv + exp(price), I(revenue / 1000) ~ tv,
                  revenue / pop ~ tv, d$revenue ~ tv, sqrt(2) * revenue ~ tv,
                  as.double(revenue) ~ tv, d$revenue * d$pop ~ tv)) {
     expect_no_warning(contributions(d["tv"], lm(f, d)))

@@ -233,6 +233,7 @@ tune_carryover_joint <- function(media, y,
                    se = se)
   }
 
+  here <- environment()
   profiles <- list()
   converged <- FALSE
   iter <- 0L
@@ -240,30 +241,35 @@ tune_carryover_joint <- function(media, y,
   n_failed <- 0L
   first_error <- NULL
   first_worker <- NULL
+  # Score every grid point of one channel with the others at `cur`.
+  sweep_channel <- function(ch) {
+    raw <- .mm_maybe_parallel(seq_len(n_grid), function(g) {
+      sel <- cur
+      sel[[ch]] <- g
+      run(sel)
+    }, cores)
+    sets <- .mm_worker_failures(raw, length(splits))
+    if (sets$n_failed > n_failed) {
+      n_failed <<- sets$n_failed
+      first_worker <<- sets$first
+    }
+    sc <- compare(sets$folds)
+    .mm_check_scores(sc, channel = ch, call = here)
+    if (sc$lost > lost) lost <<- sc$lost
+    if (is.null(first_error)) first_error <<- sc$first_error
+    profiles[[ch]] <<- sets$folds
+    sc
+  }
   while (iter < max_iter) {
     iter <- iter + 1L
     changed <- FALSE
     for (ch in channels) {
-      raw <- .mm_maybe_parallel(seq_len(n_grid), function(g) {
-        sel <- cur
-        sel[[ch]] <- g
-        run(sel)
-      }, cores)
-      sets <- .mm_worker_failures(raw, length(splits))
-      if (sets$n_failed > n_failed) {
-        n_failed <- sets$n_failed
-        first_worker <- sets$first
-      }
-      sc <- compare(sets$folds)
-      .mm_check_scores(sc, channel = ch)
-      if (sc$lost > lost) lost <- sc$lost
-      if (is.null(first_error)) first_error <- sc$first_error
-      profiles[[ch]] <- sets$folds
+      sc <- sweep_channel(ch)
       m <- sc$metric
       g_best <- which.min(m)
       m_cur <- m[cur[[ch]]]
       better <- !is.finite(m_cur) ||
-        m[g_best] < m_cur - 1e-10 * max(1, abs(m_cur))
+        m[g_best] < m_cur - 1e-10 * abs(m_cur)
       if (g_best != cur[[ch]] && better) {
         cur[[ch]] <- g_best
         changed <- TRUE
@@ -279,6 +285,9 @@ tune_carryover_joint <- function(media, y,
       "Coordinate descent did not settle within {max_iter} sweep{?s}.",
       i = "Raise {.arg max_iter}, or coarsen the grid."
     ))
+    # A channel swept before another one moved has a profile for values that
+    # were not selected, so every profile is taken again at the final ones.
+    for (ch in channels) sweep_channel(ch)
   }
   .mm_warn_worker_failures(list(n_failed = n_failed, first = first_worker))
 
@@ -447,7 +456,7 @@ tidy.mm_carryover_joint <- function(x, ...) {
     as.numeric(v)
   })
   names(cols) <- channels
-  const <- channels[vapply(cols, function(v) all(v == v[1L]), logical(1))]
+  const <- channels[vapply(cols, .mm_is_constant, logical(1))]
   if (length(const) > 0L) {
     cli::cli_abort(c(
       "{cli::qty(length(const))}Column{?s} {.val {const}} of {.arg media} \\
@@ -557,7 +566,15 @@ tidy.mm_carryover_joint <- function(x, ...) {
   }
 
   mf <- stats::model.frame(~ ., data = controls, na.action = stats::na.pass)
-  mm <- stats::model.matrix(attr(mf, "terms"), data = mf)
+  # Treatment dummies for every kind of factor: ordered ones would otherwise
+  # become polynomials, and options(contrasts =) would change the result.
+  dummies <- names(mf)[vapply(mf, function(v) {
+    is.factor(v) || is.character(v) || is.logical(v)
+  }, logical(1))]
+  contr <- lapply(stats::setNames(dummies, dummies),
+                  function(nm) "contr.treatment")
+  mm <- stats::model.matrix(attr(mf, "terms"), data = mf,
+                            contrasts.arg = if (length(contr) > 0L) contr)
   if (nrow(mm) != n) {
     cli::cli_abort("{.arg controls} produced {nrow(mm)} model rows for {n} \\
                     periods.", call = call)
