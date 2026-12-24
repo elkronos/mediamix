@@ -84,7 +84,34 @@
 </ul></div>
 <div class="section level3">
 <h3 id="bug-fixes-0-4-0-9000">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-4-0-9000"></a></h3>
-<ul><li>The recipe steps, <code><a href="../reference/block_bootstrap.html">block_bootstrap()</a></code> and <code><a href="../reference/diagnose_media.html">diagnose_media()</a></code> keep numeric group ids apart when they differ only beyond the 15th significant digit; such ids used to share one series, so carryover ran from one into the other.</li>
+<ul><li>
+<code><a href="../reference/tune_carryover.html">tune_carryover()</a></code>’s default fit checks each training window for constant media. It checked only the whole series, so when spend held steady and varied later, a window whose media was constant to rounding error could give forecasts wrong by orders of magnitude. Seen with pre-period rows whose <code>y</code> is missing.</li>
+<li>
+<code><a href="../reference/fit_ols.html">fit_ols()</a></code> sets the slope to zero when media is constant to one part in ten million, the tolerance <code><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm()</a></code> uses.</li>
+<li>
+<code><a href="../reference/tune_carryover.html">tune_carryover()</a></code> and <code><a href="../reference/tune_carryover_joint.html">tune_carryover_joint()</a></code> read <code>by</code> by the same rules as the other functions: long numeric ids stay apart, and a missing label, or a value with the key separator among several columns, is refused. Series whose labels look alike once joined are quoted in the saved predictions.</li>
+<li>A missing value stored as a factor level, as <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">addNA()</a></code> makes, is refused in <code>by</code> rather than merged with a group labelled “NA”.</li>
+<li>
+<code>warm_start</code> averages over the exact 90% window. At a decay of 0.1 it used one period too many.</li>
+<li>With <code>cores &gt; 1</code> on Linux and macOS, a worker the system kills is reported as a failure. <code><a href="../reference/block_bootstrap.html">block_bootstrap()</a></code> used to stop with an unrelated error.</li>
+<li>
+<code><a href="../reference/block_bootstrap.html">block_bootstrap()</a></code> takes its default <code>block_length</code> from the length of the series. It counted every row of a panel, so blocks grew with the number of groups (8 rather than 6 for <code>mm_weekly</code>), and a panel of many short series stopped with an error. Default panel intervals change.</li>
+<li>64-bit integer columns, as <code><a href="https://rdrr.io/pkg/data.table/man/fread.html" class="external-link">data.table::fread()</a></code> reads long ids, work as <code>by</code> (ids below 2^53 were all read as zero, which merged the groups) and as <code>controls</code> (the tuners read their raw bits), and <code><a href="../reference/metrics.html">rmse()</a></code> and <code><a href="../reference/metrics.html">mae()</a></code> of them are no longer cut to whole numbers. Without the bit64 package they are refused with a message.</li>
+<li>
+<code><a href="../reference/allocate_budget.html">allocate_budget()</a></code> keeps the current split when it is allowed and returns more than every point of the search grid, so the recommendation is never predicted to return less than an allowed current plan.</li>
+<li>
+<code><a href="../reference/contributions.html">contributions()</a></code> warns when the response in the model’s formula is a transformation, as in <code>lm(log(revenue) ~ tv)</code>, because the result is on that scale. Rescaling, as in <code>revenue / 1000</code>, does not warn.</li>
+<li>
+<code><a href="../reference/roi.html">roi()</a></code> warns when it counts missing spend in a data frame as zero.</li>
+<li>
+<code><a href="../reference/seasonality.html">holiday_flags()</a></code> gives monthly, quarterly and yearly dates their calendar periods. One median length for every month flagged some holidays twice and missed others, such as 31 May. The new <code>by</code> argument reads the periods of each series of a panel from its own dates; pooled dates of weekly series that start on different days gave periods of a few days, which missed most holidays, and now give a warning when they fall on two to four weekdays. A holiday that falls between two rows of an uneven calendar also gives a warning.</li>
+<li>
+<code><a href="../reference/diagnose_media.html">diagnose_media()</a></code> flags channels and series whose collinearity it could not assess, and spend without impressions. One mostly missing channel used to leave every inflation factor <code>NA</code> with “No structural problems found”.</li>
+<li>
+<code><a href="../reference/reallocate.html">reallocate()</a></code> refuses a named <code>amount</code> whose label two groups share; only the first of them was moved.</li>
+<li>
+<code><a href="../reference/credit.html">credit_position()</a></code> no longer gives a middle touch a credit of about -5e-17, and <code><a href="../reference/build_paths.html">build_paths()</a></code> keeps every digit of fractional numeric ids.</li>
+<li>The recipe steps, <code><a href="../reference/block_bootstrap.html">block_bootstrap()</a></code> and <code><a href="../reference/diagnose_media.html">diagnose_media()</a></code> keep numeric group ids apart when they differ only beyond the 15th significant digit; such ids used to share one series, so carryover ran from one into the other.</li>
 <li>
 <code>build_paths(direct = "label")</code> names a blank channel <code>"(blank)"</code>, as <code>"keep"</code> and <code>"drop"</code> do, and an empty journey table keeps its timestamp class and settings, so <code><a href="../reference/bind_paths.html">bind_paths()</a></code> and <code><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind()</a></code> combine it with others.</li>
 <li>

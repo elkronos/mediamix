@@ -79,7 +79,8 @@ to <code><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind
 <span>  <span class="va">holidays</span>,</span>
 <span>  period <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  align <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"start"</span>, <span class="st">"end"</span><span class="op">)</span>,</span>
-<span>  prefix <span class="op">=</span> <span class="st">"holiday"</span></span>
+<span>  prefix <span class="op">=</span> <span class="st">"holiday"</span>,</span>
+<span>  by <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -119,15 +120,21 @@ and need not be sorted, but must not be missing.</p></dd>
 
 <dt id="arg-period">period<a class="anchor" aria-label="anchor" href="#arg-period"></a></dt>
 <dd><p>Length of each row's period: a single positive number of
-days, or a <code>difftime</code>. <code>NULL</code> (the default) takes the median step between
-consecutive distinct dates in <code>index</code>, which is 7 for weekly data and 1
-for daily data.</p></dd>
+days, or a <code>difftime</code>. <code>NULL</code> (the default) reads it from <code>index</code>: 7 days
+for weekly data, 1 for daily data, and calendar months for monthly data.
+See <em>Details</em>.</p></dd>
 
 
 <dt id="arg-align">align<a class="anchor" aria-label="anchor" href="#arg-align"></a></dt>
 <dd><p>Where each date sits in its period: <code>"start"</code> (the default)
 when dates mark the first day of the period, as week-commencing dates
 do, or <code>"end"</code> when they mark the last day, as week-ending dates do.</p></dd>
+
+
+<dt id="arg-by">by<a class="anchor" aria-label="anchor" href="#arg-by"></a></dt>
+<dd><p>Optional series of each row, for a panel: a vector with one value
+per element of <code>index</code>, or a data frame of key columns. Periods are then
+read from the dates of each series on its own.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -152,19 +159,25 @@ the same terms every year, except that from 29 February a leap year is one
 day further along: its 31 December reaches <code>t = 365 / 365.25</code>. Each
 harmonic adds two columns, and so two coefficients to the model; the first
 few describe a smooth seasonal shape, and later ones sharper peaks.</p>
-<p><strong>Holiday flags.</strong> Each date in <code>index</code> marks one end of a period of
-<code>period</code> days. With <code>align = "start"</code> the period runs from the date up to,
+<p><strong>Holiday flags.</strong> Each date in <code>index</code> marks one end of a period, <code>period</code>
+days long. With <code>align = "start"</code> the period runs from the date up to,
 but not including, the date plus <code>period</code>; with <code>align = "end"</code> it runs
 from the day after the date minus <code>period</code> up to and including the date. A
 row is flagged when at least one holiday falls inside its period, so with
 daily data a row is flagged on the holiday itself. A holiday that falls in
 no row's period, such as one in a missing week, is not flagged anywhere.</p>
-<p>Every period has the same length, which suits daily and weekly data.
-When <code>period</code> is inferred and some dates are closer together than it, the
-periods overlap, a holiday can be flagged in two rows, and a warning says
-so. That happens with monthly data, whose months run from 28 to 31 days,
-and with a panel whose series start their weeks on different days. Give
-<code>period</code> for the panel, and flag monthly data by each holiday's month.</p>
+<p>When <code>period</code> is not given, it is read from <code>index</code>:</p><ul><li><p>Dates that all fall on the same day of the month, up to the 28th, mark
+calendar periods of whole months, so monthly, quarterly and yearly data
+get their true lengths. With <code>align = "end"</code>, so do dates that are all the
+last day of a month.</p></li>
+<li><p>Otherwise every period has the same length, the median step. A warning says
+so when periods then overlap, so that a holiday can be flagged in two rows,
+or when a holiday falls between two rows because one period is longer than
+the rest, as in a 4-4-5 calendar.</p></li>
+</ul><p>For a panel, give <code>by</code>, and each series' periods are read from its own dates.
+Without it the dates are pooled, and weekly series that start on different
+days come out with periods of a few days, which miss holidays. A warning says
+so when the dates fall on two to four weekdays.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

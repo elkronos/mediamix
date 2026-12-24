@@ -87,6 +87,76 @@
 
 ### Bug fixes
 
+- [`tune_carryover()`](https://elkronos.github.io/mediamix/reference/tune_carryover.md)’s
+  default fit checks each training window for constant media. It checked
+  only the whole series, so when spend held steady and varied later, a
+  window whose media was constant to rounding error could give forecasts
+  wrong by orders of magnitude. Seen with pre-period rows whose `y` is
+  missing.
+- [`fit_ols()`](https://elkronos.github.io/mediamix/reference/fit_ols.md)
+  sets the slope to zero when media is constant to one part in ten
+  million, the tolerance [`lm()`](https://rdrr.io/r/stats/lm.html) uses.
+- [`tune_carryover()`](https://elkronos.github.io/mediamix/reference/tune_carryover.md)
+  and
+  [`tune_carryover_joint()`](https://elkronos.github.io/mediamix/reference/tune_carryover_joint.md)
+  read `by` by the same rules as the other functions: long numeric ids
+  stay apart, and a missing label, or a value with the key separator
+  among several columns, is refused. Series whose labels look alike once
+  joined are quoted in the saved predictions.
+- A missing value stored as a factor level, as
+  [`addNA()`](https://rdrr.io/r/base/factor.html) makes, is refused in
+  `by` rather than merged with a group labelled “NA”.
+- `warm_start` averages over the exact 90% window. At a decay of 0.1 it
+  used one period too many.
+- With `cores > 1` on Linux and macOS, a worker the system kills is
+  reported as a failure.
+  [`block_bootstrap()`](https://elkronos.github.io/mediamix/reference/block_bootstrap.md)
+  used to stop with an unrelated error.
+- [`block_bootstrap()`](https://elkronos.github.io/mediamix/reference/block_bootstrap.md)
+  takes its default `block_length` from the length of the series. It
+  counted every row of a panel, so blocks grew with the number of groups
+  (8 rather than 6 for `mm_weekly`), and a panel of many short series
+  stopped with an error. Default panel intervals change.
+- 64-bit integer columns, as
+  [`data.table::fread()`](https://rdrr.io/pkg/data.table/man/fread.html)
+  reads long ids, work as `by` (ids below 2^53 were all read as zero,
+  which merged the groups) and as `controls` (the tuners read their raw
+  bits), and
+  [`rmse()`](https://elkronos.github.io/mediamix/reference/metrics.md)
+  and
+  [`mae()`](https://elkronos.github.io/mediamix/reference/metrics.md) of
+  them are no longer cut to whole numbers. Without the bit64 package
+  they are refused with a message.
+- [`allocate_budget()`](https://elkronos.github.io/mediamix/reference/allocate_budget.md)
+  keeps the current split when it is allowed and returns more than every
+  point of the search grid, so the recommendation is never predicted to
+  return less than an allowed current plan.
+- [`contributions()`](https://elkronos.github.io/mediamix/reference/contributions.md)
+  warns when the response in the model’s formula is a transformation, as
+  in `lm(log(revenue) ~ tv)`, because the result is on that scale.
+  Rescaling, as in `revenue / 1000`, does not warn.
+- [`roi()`](https://elkronos.github.io/mediamix/reference/roi.md) warns
+  when it counts missing spend in a data frame as zero.
+- [`holiday_flags()`](https://elkronos.github.io/mediamix/reference/seasonality.md)
+  gives monthly, quarterly and yearly dates their calendar periods. One
+  median length for every month flagged some holidays twice and missed
+  others, such as 31 May. The new `by` argument reads the periods of
+  each series of a panel from its own dates; pooled dates of weekly
+  series that start on different days gave periods of a few days, which
+  missed most holidays, and now give a warning when they fall on two to
+  four weekdays. A holiday that falls between two rows of an uneven
+  calendar also gives a warning.
+- [`diagnose_media()`](https://elkronos.github.io/mediamix/reference/diagnose_media.md)
+  flags channels and series whose collinearity it could not assess, and
+  spend without impressions. One mostly missing channel used to leave
+  every inflation factor `NA` with “No structural problems found”.
+- [`reallocate()`](https://elkronos.github.io/mediamix/reference/reallocate.md)
+  refuses a named `amount` whose label two groups share; only the first
+  of them was moved.
+- [`credit_position()`](https://elkronos.github.io/mediamix/reference/credit.md)
+  no longer gives a middle touch a credit of about -5e-17, and
+  [`build_paths()`](https://elkronos.github.io/mediamix/reference/build_paths.md)
+  keeps every digit of fractional numeric ids.
 - The recipe steps,
   [`block_bootstrap()`](https://elkronos.github.io/mediamix/reference/block_bootstrap.md)
   and

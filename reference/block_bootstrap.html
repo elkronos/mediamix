@@ -117,9 +117,11 @@ name it leaves out is missing for that replicate.</p></dd>
 <dt id="arg-block-length">block_length<a class="anchor" aria-label="anchor" href="#arg-block-length"></a></dt>
 <dd><p>Rows per block, or periods per block when <code>by</code> is
 supplied with <code>panel = "shared"</code>. The default, <code>ceiling(n^(1/3))</code> with <code>n</code>
-the number of rows of <code>data</code>, is the usual rate-optimal order for the
-moving block bootstrap. It is often too short for media data; see
-"Choosing the block length".</p></dd>
+the length of the series, is the usual rate-optimal order for the moving
+block bootstrap. For a panel, <code>n</code> is the number of periods with
+<code>panel = "shared"</code>, and the median group length with
+<code>panel = "independent"</code>. The default is often too short for media data;
+see "Choosing the block length".</p></dd>
 
 
 <dt id="arg-by">by<a class="anchor" aria-label="anchor" href="#arg-by"></a></dt>

@@ -154,7 +154,12 @@ number to be minimised. Defaults to <code><a href="metrics.html">rmse()</a></cod
 <dd><p>Size of the first training window, in periods. Defaults to
 half the series for <code>scheme = "rolling_origin"</code>, and to
 <code>floor(n / (k + 1))</code> for <code>scheme = "k_fold_forward"</code>, in both cases
-rounded down.</p></dd>
+rounded down.
+Spend should vary within this window. When it holds steady there, the
+response is not identified, and the first forecasts after spend changes
+can be wrong by orders of magnitude and decide the result; set <code>initial</code>
+past the first change. Periods whose <code>y</code> is missing count towards the
+window but fit nothing, so allow for them too.</p></dd>
 
 
 <dt id="arg-assess">assess<a class="anchor" aria-label="anchor" href="#arg-assess"></a></dt>

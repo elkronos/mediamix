@@ -92,8 +92,10 @@ work through the other two.
 Pairs where `x` or `y` is missing or non-finite are dropped before
 fitting. With fewer than two pairs left the slope is zero and the
 intercept is the one remaining `y`, or `NA` when none remains. Otherwise
-the slope is set to zero when `x` has no spread relative to its own
-scale, so the answer does not depend on the units `x` is measured in.
+the slope is set to zero when `x` is constant to within about one part
+in ten million of its own scale, the tolerance at which
+[`stats::lm()`](https://rdrr.io/r/stats/lm.html) drops a column, so the
+answer does not depend on the units `x` is measured in.
 
 ## See also
 

@@ -51,9 +51,11 @@ block_bootstrap(
 
   Rows per block, or periods per block when `by` is supplied with
   `panel = "shared"`. The default, `ceiling(n^(1/3))` with `n` the
-  number of rows of `data`, is the usual rate-optimal order for the
-  moving block bootstrap. It is often too short for media data; see
-  "Choosing the block length".
+  length of the series, is the usual rate-optimal order for the moving
+  block bootstrap. For a panel, `n` is the number of periods with
+  `panel = "shared"`, and the median group length with
+  `panel = "independent"`. The default is often too short for media
+  data; see "Choosing the block length".
 
 - by:
 

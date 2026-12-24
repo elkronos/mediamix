@@ -25,7 +25,8 @@ mroi(spend_level, coefficient, type = "hill", delta = 0.01, ...)
   A data frame of raw (untransformed) spend with one column per channel
   and one row per period, or a named numeric vector of total spend per
   channel. Spend columns are read as numbers: a factor is read by its
-  labels, and text that is not a number is an error.
+  labels, and text that is not a number is an error. A missing value in
+  a data frame counts as zero, with a warning.
 
 - by:
 

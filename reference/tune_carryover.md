@@ -96,7 +96,12 @@ tune_carryover(
 
   Size of the first training window, in periods. Defaults to half the
   series for `scheme = "rolling_origin"`, and to `floor(n / (k + 1))`
-  for `scheme = "k_fold_forward"`, in both cases rounded down.
+  for `scheme = "k_fold_forward"`, in both cases rounded down. Spend
+  should vary within this window. When it holds steady there, the
+  response is not identified, and the first forecasts after spend
+  changes can be wrong by orders of magnitude and decide the result; set
+  `initial` past the first change. Periods whose `y` is missing count
+  towards the window but fit nothing, so allow for them too.
 
 - assess:
 

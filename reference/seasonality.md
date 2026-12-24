@@ -17,7 +17,8 @@ holiday_flags(
   holidays,
   period = NULL,
   align = c("start", "end"),
-  prefix = "holiday"
+  prefix = "holiday",
+  by = NULL
 )
 ```
 
@@ -56,15 +57,21 @@ holiday_flags(
 - period:
 
   Length of each row's period: a single positive number of days, or a
-  `difftime`. `NULL` (the default) takes the median step between
-  consecutive distinct dates in `index`, which is 7 for weekly data and
-  1 for daily data.
+  `difftime`. `NULL` (the default) reads it from `index`: 7 days for
+  weekly data, 1 for daily data, and calendar months for monthly data.
+  See *Details*.
 
 - align:
 
   Where each date sits in its period: `"start"` (the default) when dates
   mark the first day of the period, as week-commencing dates do, or
   `"end"` when they mark the last day, as week-ending dates do.
+
+- by:
+
+  Optional series of each row, for a panel: a vector with one value per
+  element of `index`, or a data frame of key columns. Periods are then
+  read from the dates of each series on its own.
 
 ## Value
 
@@ -92,22 +99,31 @@ except that from 29 February a leap year is one day further along: its
 and so two coefficients to the model; the first few describe a smooth
 seasonal shape, and later ones sharper peaks.
 
-**Holiday flags.** Each date in `index` marks one end of a period of
-`period` days. With `align = "start"` the period runs from the date up
-to, but not including, the date plus `period`; with `align = "end"` it
-runs from the day after the date minus `period` up to and including the
-date. A row is flagged when at least one holiday falls inside its
+**Holiday flags.** Each date in `index` marks one end of a period,
+`period` days long. With `align = "start"` the period runs from the date
+up to, but not including, the date plus `period`; with `align = "end"`
+it runs from the day after the date minus `period` up to and including
+the date. A row is flagged when at least one holiday falls inside its
 period, so with daily data a row is flagged on the holiday itself. A
 holiday that falls in no row's period, such as one in a missing week, is
 not flagged anywhere.
 
-Every period has the same length, which suits daily and weekly data.
-When `period` is inferred and some dates are closer together than it,
-the periods overlap, a holiday can be flagged in two rows, and a warning
-says so. That happens with monthly data, whose months run from 28 to 31
-days, and with a panel whose series start their weeks on different days.
-Give `period` for the panel, and flag monthly data by each holiday's
-month.
+When `period` is not given, it is read from `index`:
+
+- Dates that all fall on the same day of the month, up to the 28th, mark
+  calendar periods of whole months, so monthly, quarterly and yearly
+  data get their true lengths. With `align = "end"`, so do dates that
+  are all the last day of a month.
+
+- Otherwise every period has the same length, the median step. A warning
+  says so when periods then overlap, so that a holiday can be flagged in
+  two rows, or when a holiday falls between two rows because one period
+  is longer than the rest, as in a 4-4-5 calendar.
+
+For a panel, give `by`, and each series' periods are read from its own
+dates. Without it the dates are pooled, and weekly series that start on
+different days come out with periods of a few days, which miss holidays.
+A warning says so when the dates fall on two to four weekdays.
 
 ## See also
 
