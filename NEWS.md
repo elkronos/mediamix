@@ -56,6 +56,9 @@
 * `attribute(by =)` gives each segment its own label when the column holds
   64-bit integers, as `data.table::fread()` reads long ids. Segments were
   labelled `NA` or with another segment's value.
+* Numeric ids, channel codes and `by` columns above 2^53 are always written in
+  full. Some came out as "1.2033e+17", most often on Apple silicon, so they did
+  not match the same code stored as text.
 * `build_paths()` keeps long numeric channel codes apart; codes that agree in
   their first 15 digits were merged into one channel. 100000 is now written
   "100000" rather than "1e+05".

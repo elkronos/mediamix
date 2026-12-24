@@ -201,15 +201,31 @@ test_that("attribute(by =) labels integer64 segments correctly", {
 })
 
 test_that("long numeric channel codes stay apart", {
-  x <- c(120330000000000016, 120330000000000032, 120330000000000048)
+  # Computed, since R misreads literals this long on machines without extended
+  # precision, such as Apple silicon.
+  x <- 12033 * 1e13 + 16 * (1:3)
   p <- journeys(data.frame(id = "a", ch = x, ts = 1:3, conv = c(0, 0, 1)))
-  expect_equal(nrow(p), 3L)
-  expect_equal(as.numeric(p$channel), x, tolerance = 0)
+  expect_identical(p$channel, c("120330000000000016", "120330000000000032",
+                                "120330000000000048"))
   p <- journeys(data.frame(id = "a", ch = 1e5, ts = 1, conv = 1))
   expect_identical(p$channel, "100000")
   ev <- data.frame(id = "a", ch = c(1e5, 2), ts = 1:2, conv = 0:1)
   p <- journeys(ev, direct = "drop", direct_labels = 1e5)
   expect_identical(p$channel, "2")
+})
+
+test_that("different numbers never share a key", {
+  key <- mediamix:::.mm_key_values
+  big <- 2^56 + 16 * (0:2000)
+  expect_identical(key(big), sprintf("%.0f", big))
+  expect_identical(anyDuplicated(key(big)), 0L)
+  expect_identical(key(c(0, -0, 1e5, 2^53, 0.1, NA)),
+                   c("0", "0", "100000", "9007199254740992", "0.1", NA))
+  # Neighbouring doubles, at sizes from very small to very large.
+  for (size in 10^c(-300, -20, -8, -7, -3, 0, 3, 15, 21, 22, 23, 300)) {
+    near <- size * (1 + .Machine$double.eps * (0:50))
+    expect_identical(length(unique(key(near))), length(unique(near)))
+  }
 })
 
 test_that("a factor channel is read by its labels", {
