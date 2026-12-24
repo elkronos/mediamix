@@ -15,6 +15,8 @@ permissions: read-all
 jobs:
   macOS:
     runs-on: macos-latest
+    # Stops a job that hangs; waiting for a machine does not count.
+    timeout-minutes: 60
     name: macos-latest (release)
 
     env:

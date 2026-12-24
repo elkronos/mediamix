@@ -10,13 +10,17 @@ name: test-coverage
 
 permissions: read-all
 
+# A new push to a pull request replaces its earlier run. Runs on main never
+# cancel or wait for each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   test-coverage:
     runs-on: ubuntu-latest
+    # Stops a job that hangs; waiting for a machine does not count.
+    timeout-minutes: 30
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
 

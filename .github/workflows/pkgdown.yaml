@@ -15,9 +15,13 @@ permissions: read-all
 jobs:
   pkgdown:
     runs-on: ubuntu-latest
-    # Only one deploy at a time, and pull requests build without deploying.
+    # Stops a job that hangs; waiting for a machine does not count.
+    timeout-minutes: 30
+    # Only one deploy at a time. Pull requests build without deploying, and a new
+    # push to one replaces its earlier build.
     concurrency:
-      group: pkgdown-${{ github.event_name != 'pull_request' || github.run_id }}
+      group: pkgdown-${{ github.event.pull_request.number || 'deploy' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     permissions:
