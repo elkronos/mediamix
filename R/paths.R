@@ -287,6 +287,7 @@ build_paths <- function(events,
     cli::cli_abort("{.arg events} must be a data frame, not \\
                     {.obj_type_friendly {events}}.")
   }
+  .mm_load_int64(events)
   cols <- .mm_resolve_cols(events, id = id, channel = channel,
                            timestamp = timestamp, conversion = conversion,
                            value = value)
@@ -833,16 +834,15 @@ print.mm_paths <- function(x, ...) {
   secs
 }
 
-# Customer ids as text. `as.character()` writes large whole numbers in
-# scientific notation ("1e+05"), which no CRM key matches.
+# Customer ids as text, by the same rules as grouping keys: `as.character()`
+# writes large whole numbers as "1e+05", which no CRM key matches, and rounds
+# to 15 digits, which can merge two customers.
 #' @keywords internal
 #' @noRd
 .mm_id_chr <- function(x) {
-  if (is.double(x) && !is.object(x)) {
-    out <- as.character(x)
-    whole <- !is.na(x) & is.finite(x) & x == trunc(x) & abs(x) < 2^53
-    out[whole] <- sprintf("%.0f", x[whole])
-    return(out)
+  if (inherits(x, "haven_labelled")) x <- as.vector(unclass(x))
+  if (is.double(x) && (!is.object(x) || inherits(x, "integer64"))) {
+    return(.mm_key_values(x))
   }
   as.character(x)
 }
@@ -928,7 +928,10 @@ print.mm_paths <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 .mm_as_number <- function(x, nm, call = parent.frame()) {
-  if (is.numeric(x)) return(as.numeric(x))
+  if (is.numeric(x)) {
+    .mm_load_int64(x, call = call)
+    return(as.numeric(x))
+  }
   if (is.factor(x)) x <- as.character(x)
   if (is.character(x)) {
     out <- suppressWarnings(as.numeric(x))

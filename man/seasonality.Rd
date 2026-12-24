@@ -13,7 +13,8 @@ holiday_flags(
   holidays,
   period = NULL,
   align = c("start", "end"),
-  prefix = "holiday"
+  prefix = "holiday",
+  by = NULL
 )
 }
 \arguments{
@@ -38,13 +39,17 @@ named list of \code{Date} vectors for one flag per element. Dates may repeat
 and need not be sorted, but must not be missing.}
 
 \item{period}{Length of each row's period: a single positive number of
-days, or a \code{difftime}. \code{NULL} (the default) takes the median step between
-consecutive distinct dates in \code{index}, which is 7 for weekly data and 1
-for daily data.}
+days, or a \code{difftime}. \code{NULL} (the default) reads it from \code{index}: 7 days
+for weekly data, 1 for daily data, and calendar months for monthly data.
+See \emph{Details}.}
 
 \item{align}{Where each date sits in its period: \code{"start"} (the default)
 when dates mark the first day of the period, as week-commencing dates
 do, or \code{"end"} when they mark the last day, as week-ending dates do.}
+
+\item{by}{Optional series of each row, for a panel: a vector with one value
+per element of \code{index}, or a data frame of key columns. Periods are then
+read from the dates of each series on its own.}
 }
 \value{
 A data frame with one row per element of \code{index}, in the same
@@ -76,20 +81,30 @@ day further along: its 31 December reaches \code{t = 365 / 365.25}. Each
 harmonic adds two columns, and so two coefficients to the model; the first
 few describe a smooth seasonal shape, and later ones sharper peaks.
 
-\strong{Holiday flags.} Each date in \code{index} marks one end of a period of
-\code{period} days. With \code{align = "start"} the period runs from the date up to,
+\strong{Holiday flags.} Each date in \code{index} marks one end of a period, \code{period}
+days long. With \code{align = "start"} the period runs from the date up to,
 but not including, the date plus \code{period}; with \code{align = "end"} it runs
 from the day after the date minus \code{period} up to and including the date. A
 row is flagged when at least one holiday falls inside its period, so with
 daily data a row is flagged on the holiday itself. A holiday that falls in
 no row's period, such as one in a missing week, is not flagged anywhere.
 
-Every period has the same length, which suits daily and weekly data.
-When \code{period} is inferred and some dates are closer together than it, the
-periods overlap, a holiday can be flagged in two rows, and a warning says
-so. That happens with monthly data, whose months run from 28 to 31 days,
-and with a panel whose series start their weeks on different days. Give
-\code{period} for the panel, and flag monthly data by each holiday's month.
+When \code{period} is not given, it is read from \code{index}:
+\itemize{
+\item Dates that all fall on the same day of the month, up to the 28th, mark
+calendar periods of whole months, so monthly, quarterly and yearly data
+get their true lengths. With \code{align = "end"}, so do dates that are all the
+last day of a month.
+\item Otherwise every period has the same length, the median step. A warning says
+so when periods then overlap, so that a holiday can be flagged in two rows,
+or when a holiday falls between two rows because one period is longer than
+the rest, as in a 4-4-5 calendar.
+}
+
+For a panel, give \code{by}, and each series' periods are read from its own dates.
+Without it the dates are pooled, and weekly series that start on different
+days come out with periods of a few days, which miss holidays. A warning says
+so when the dates fall on two to four weekdays.
 }
 \examples{
 data(mm_weekly)

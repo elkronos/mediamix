@@ -143,7 +143,8 @@ credit_position <- function(paths, first_weight = 0.4, last_weight = 0.4) {
       x = "They sum to {first_weight + last_weight}."
     ))
   }
-  middle <- 1 - first_weight - last_weight
+  # Rounding can leave a hair below zero when the two weights sum to 1.
+  middle <- max(0, 1 - first_weight - last_weight)
 
   .mm_assign_credit(paths, function(rank, n, recency) {
     nn <- n[1L]

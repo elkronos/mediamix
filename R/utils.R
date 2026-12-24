@@ -11,6 +11,7 @@
   if (length(x) == 0L) {
     cli::cli_abort("{.arg {arg}} must have at least one element.", call = call)
   }
+  .mm_load_int64(x, call = call)
   if (!allow_na && anyNA(x)) {
     cli::cli_abort("{.arg {arg}} must not contain missing values.", call = call)
   }
@@ -101,6 +102,7 @@
 #' @noRd
 .mm_check_by <- function(by, n, call = parent.frame()) {
   if (is.null(by)) return(NULL)
+  .mm_load_int64(by, call = call)
   if (is.data.frame(by)) {
     if (ncol(by) == 0L) {
       cli::cli_abort("{.arg by} is a data frame with no columns.", call = call)
@@ -120,10 +122,40 @@
       call = call
     )
   }
-  if (anyNA(by)) {
+  if (any(.mm_is_missing(by))) {
     cli::cli_abort("{.arg by} must not contain missing values.", call = call)
   }
   .mm_key_values(by)
+}
+
+# 64-bit integer columns are doubles whose bits hold the integer. Without
+# bit64's methods every base function misreads them, down to is.na(), so bit64
+# is loaded before one is touched, or the call stops. `x` is a vector or a
+# data frame.
+#' @keywords internal
+#' @noRd
+.mm_load_int64 <- function(x, call = parent.frame()) {
+  wide <- if (is.data.frame(x)) {
+    any(vapply(x, inherits, logical(1), what = "integer64"))
+  } else {
+    inherits(x, "integer64")
+  }
+  if (wide && !requireNamespace("bit64", quietly = TRUE)) {
+    cli::cli_abort(c(
+      "Reading 64-bit integers needs the {.pkg bit64} package.",
+      i = "Install it with {.code install.packages(\"bit64\")}, or convert \\
+           the column to numeric or text first."
+    ), call = call)
+  }
+  invisible(NULL)
+}
+
+# is.na() that also sees a missing value stored as a level of a factor, which
+# addNA() makes and which reads as "NA" once pasted into a key.
+#' @keywords internal
+#' @noRd
+.mm_is_missing <- function(x) {
+  if (is.factor(x)) is.na(as.character(x)) else is.na(x)
 }
 
 # Grouping columns must be complete. Pasted into a key, a missing value reads
@@ -131,8 +163,9 @@
 #' @keywords internal
 #' @noRd
 .mm_check_key_columns <- function(cols, arg = "by", call = parent.frame()) {
+  .mm_load_int64(cols, call = call)
   for (j in seq_along(cols)) {
-    n_missing <- sum(is.na(cols[[j]]))
+    n_missing <- sum(.mm_is_missing(cols[[j]]))
     if (n_missing > 0L) {
       col <- names(cols)[j]
       cli::cli_abort(c(
@@ -158,6 +191,11 @@
     return(sub("\\.?0+$", "", out))
   }
   if (inherits(v, "Date")) return(format(v))
+  if (inherits(v, "integer64")) {
+    # The arithmetic below would read the raw bits.
+    .mm_load_int64(v)
+    return(as.character(v))
+  }
   if (!is.double(v)) return(as.character(v))
   out <- as.character(v)
   whole <- is.finite(v) & v == trunc(v) & abs(v) < 2^53
@@ -195,7 +233,10 @@
 .mm_index_numeric <- function(index, arg = "index", call = parent.frame()) {
   if (inherits(index, "POSIXct")) return(as.numeric(index))
   if (inherits(index, "Date")) return(as.numeric(index))
-  if (is.numeric(index)) return(as.numeric(index))
+  if (is.numeric(index)) {
+    .mm_load_int64(index, call = call)
+    return(as.numeric(index))
+  }
   cli::cli_abort(
     "{.arg {arg}} must be numeric, {.cls Date} or {.cls POSIXct}, \\
      not {.obj_type_friendly {index}}.",

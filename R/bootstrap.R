@@ -20,9 +20,11 @@
 #' @param times Number of bootstrap replicates, at most 1,000,000.
 #' @param block_length Rows per block, or periods per block when `by` is
 #'   supplied with `panel = "shared"`. The default, `ceiling(n^(1/3))` with `n`
-#'   the number of rows of `data`, is the usual rate-optimal order for the
-#'   moving block bootstrap. It is often too short for media data; see
-#'   "Choosing the block length".
+#'   the length of the series, is the usual rate-optimal order for the moving
+#'   block bootstrap. For a panel, `n` is the number of periods with
+#'   `panel = "shared"`, and the median group length with
+#'   `panel = "independent"`. The default is often too short for media data;
+#'   see "Choosing the block length".
 #' @param by Optional character vector of grouping columns, for a panel such
 #'   as one series per geography. How the groups are resampled is set by
 #'   `panel`.
@@ -211,7 +213,14 @@ block_bootstrap <- function(data, statistic, times = 200L, block_length = NULL,
   .mm_note_dplyr_groups(data, by, "block_bootstrap")
 
   units <- .mm_boot_units(data, by, index, panel)
-  if (is.null(block_length)) block_length <- ceiling(n^(1 / 3))
+  if (is.null(block_length)) {
+    # The rate is in the length of one series. Counting every row of a panel
+    # would lengthen the blocks with the number of groups. The median keeps
+    # one short group from shortening every other group's blocks; a group too
+    # short for them is reported by the check below.
+    lens <- vapply(units, function(u) u$len, integer(1))
+    block_length <- ceiling(stats::median(lens)^(1 / 3))
+  }
   block_length <- .mm_check_bounded_count(block_length, "block_length",
                                           min = 1L, max = .Machine$integer.max)
   .mm_boot_check_block(block_length, units)
@@ -421,6 +430,7 @@ dplyr_reconstruct.mm_bootstrap <- function(data, template) {
 #' @keywords internal
 #' @noRd
 .mm_boot_units <- function(data, by, index, panel, call = parent.frame()) {
+  .mm_load_int64(data, call = call)
   n <- nrow(data)
   groups <- .mm_step_groups(.mm_plain_cols(data, by), by)
   pos <- NULL

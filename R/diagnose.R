@@ -263,11 +263,16 @@ diagnose_media <- function(data, media, spend = NULL, impressions = NULL,
       length(z) > 1L && stats::sd(z) > 0
     }, logical(1))
     sub <- sub[, keep, drop = FALSE]
-    if (ncol(sub) == 0L || nrow(sub) <= ncol(sub) + 1L) return(NULL)
+    if (ncol(sub) == 0L) return(NULL)
+    if (nrow(sub) <= ncol(sub) + 1L) {
+      return(if (ncol(sub) > 1L) "short")
+    }
     list(cor = suppressWarnings(stats::cor(sub, use = "pairwise.complete.obs")),
          vif = .mm_vif(sub))
   })
-  per_group_stats <- Filter(Negate(is.null), per_group_stats)
+  skipped <- names(per_group_stats)[vapply(per_group_stats, is.character,
+                                           logical(1))]
+  per_group_stats <- Filter(is.list, per_group_stats)
 
   cors <- .mm_worst_cor(per_group_stats, media)
   collinearity <- .mm_collinearity_table(per_group_stats, media, cors,
@@ -288,6 +293,27 @@ diagnose_media <- function(data, media, spend = NULL, impressions = NULL,
       "Collinearity could not be assessed: no series has enough rows with",
       "variation in every channel. The variance inflation factors are NA,",
       "which is not the same as identified."))
+  }
+  if (length(per_group_stats) > 0L && sum(usable) > 1L) {
+    if (length(skipped) > 0L) {
+      flags <- c(flags, sprintf(
+        "Collinearity was not assessed in %d of %d series, which have too few rows for the number of channels: %s.",
+        length(skipped), length(grp),
+        paste(.mm_show_key(utils::head(skipped, 6L)), collapse = ", ")))
+    }
+    # The channels in `vif` all vary, so an NA there means that missing values
+    # left too few complete rows.
+    blank <- lapply(per_group_stats, function(st) {
+      if (length(st$vif) > 1L) names(st$vif)[is.na(st$vif)]
+    })
+    if (length(unlist(blank)) > 0L) {
+      affected <- sum(lengths(blank) > 0L)
+      flags <- c(flags, sprintf(
+        "Collinearity was not assessed for %s%s: too few rows have a value in every channel. Leave out the channel with the most missing values to check the others.",
+        paste(intersect(media, unlist(blank)), collapse = ", "),
+        if (length(grp) > 1L) sprintf(" in %d of %d series", affected,
+                                      length(grp)) else ""))
+    }
   }
   hi <- collinearity$channel[!is.na(collinearity$vif) &
                                collinearity$vif > vif_threshold]
@@ -312,6 +338,14 @@ diagnose_media <- function(data, media, spend = NULL, impressions = NULL,
     flags <- c(flags, sprintf(
       "Implied CPM outliers in %d period(s). This usually means a join error upstream, not a pricing change.",
       sum(cpm$outlier)))
+  }
+
+  unmatched <- attr(cpm, "unmatched")
+  if (length(unmatched) == 1L) {
+    flags <- c(flags, sprintf(
+      "Spend without impressions in %d channel-period(s), so their CPM is unknown. Check for a join error upstream, or for impressions that were not recorded.",
+      unmatched))
+    attr(cpm, "unmatched") <- NULL
   }
 
   structure(
@@ -537,6 +571,7 @@ tidy.mm_diagnosis <- function(x, ...) {
       out <- data.frame(channel = spend[i], row = r, cpm = cpm,
                         median_cpm = med, outlier = outlier,
                         stringsAsFactors = FALSE)
+      out$unmatched <- (s[r] > 0) %in% TRUE & !((imp[r] > 0) %in% TRUE)
       if (grouped) out$group <- .mm_show_key(g)
       out
     }))
@@ -544,6 +579,9 @@ tidy.mm_diagnosis <- function(x, ...) {
   out <- do.call(rbind, rows)
   out <- out[order(out$channel, out$row), , drop = FALSE]
   rownames(out) <- NULL
+  unmatched <- sum(out$unmatched)
+  out$unmatched <- NULL
+  if (unmatched > 0L) attr(out, "unmatched") <- unmatched
   out
 }
 

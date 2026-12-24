@@ -16,7 +16,8 @@ vector of total contribution per channel.}
 \item{spend}{A data frame of raw (untransformed) spend with one column per
 channel and one row per period, or a named numeric vector of total spend
 per channel. Spend columns are read as numbers: a factor is read by its
-labels, and text that is not a number is an error.}
+labels, and text that is not a number is an error. A missing value in a
+data frame counts as zero, with a warning.}
 
 \item{by}{Optional group of each row of \code{spend}, for one row per channel
 per group: the name of a column of \code{spend}, or a vector (or a data frame

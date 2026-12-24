@@ -167,6 +167,7 @@ tune_carryover_joint <- function(media, y,
   scheme <- match.arg(scheme)
   aggregate <- match.arg(aggregate)
   metric_name <- .mm_fn_label(substitute(metric_fn))
+  if (is.data.frame(media)) .mm_load_int64(media)
   media <- .mm_check_media(media)
   channels <- names(media)
   y <- .mm_check_numeric(y, "y")
@@ -511,6 +512,12 @@ tidy.mm_carryover_joint <- function(x, ...) {
                     {.val {listed}} {?is a list column/are list columns}.",
                    call = call)
   }
+
+  # model.matrix() would read the raw bits of a 64-bit integer.
+  .mm_load_int64(controls, call = call)
+  controls[] <- lapply(controls, function(v) {
+    if (inherits(v, "integer64")) as.numeric(v) else v
+  })
 
   bad <- vapply(controls, function(v) {
     miss <- if (is.numeric(v)) !is.finite(v) else is.na(v)

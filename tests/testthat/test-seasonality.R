@@ -309,21 +309,13 @@ test_that("a missing date gives a missing flag and does not set the period", {
 })
 
 test_that("overlapping inferred periods warn, and a given period does not", {
-  # Months are 28 to 31 days long, so a 31-day period overlaps the next month.
-  months <- seq(as.Date("2024-01-01"), by = "month", length.out = 12)
-  expect_warning(flags <- holiday_flags(months, as.Date("2024-03-01")),
+  # A 4-4-5 calendar has no single period length.
+  uneven <- as.Date("2024-01-01") + cumsum(c(0, 35, 35, 28, 35, 35, 28))
+  expect_warning(holiday_flags(uneven, as.Date("2024-01-10")),
                  "closer together than the inferred period")
-  expect_identical(sum(flags$holiday), 2L)
-  # A panel whose series start their weeks on different days needs period.
-  mondays <- as.Date("2024-01-01") + 7 * 0:3
-  sundays <- mondays + 6
-  panel <- c(mondays, sundays)
-  expect_warning(holiday_flags(panel, as.Date("2024-01-10")), "overlap")
-  expect_no_warning(
-    flags <- holiday_flags(panel, as.Date("2024-01-10"), period = 7)
-  )
-  expect_identical(flags$holiday, c(0L, 1L, 0L, 0L, 1L, 0L, 0L, 0L))
+  expect_no_warning(holiday_flags(uneven, as.Date("2024-01-10"), period = 28))
   # Evenly spaced weekly and daily dates do not warn.
+  mondays <- as.Date("2024-01-01") + 7 * 0:3
   expect_no_warning(holiday_flags(mondays, as.Date("2024-01-10")))
   expect_no_warning(holiday_flags(as.Date("2024-01-01") + 0:9,
                                   as.Date("2024-01-05")))
