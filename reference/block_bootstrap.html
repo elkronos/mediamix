@@ -185,7 +185,7 @@ and must not rely on functions or data defined in your session.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>mm_bootstrap</code>: a data frame with one row per
 element of the statistic and columns <code>term</code>, <code>estimate</code> (on the original
-data), <code>lower</code>, <code>upper</code> (percentile interval) and <code>std_error</code>, with the
+rows, group by group and, with <code>index</code>, in period order), <code>lower</code>, <code>upper</code> (percentile interval) and <code>std_error</code>, with the
 replicate matrix attached as the attribute <code>"replicates"</code> (one row per
 replicate, one column per term). Replicates in which <code>statistic</code> failed
 are dropped and counted in a message that quotes the first error. Each
@@ -193,8 +193,8 @@ term's interval and standard error use the replicates in which that term
 is finite; missing or infinite values stay in the replicate matrix and are
 counted per term in a message.</p>
 <p>Subsetting the rows keeps the replicate matrix in step with the terms.
-Removing one of the five columns returns a plain data frame, as do
-<code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> and, with the broom column names <code>std.error</code>, <code>conf.low</code>
+Removing one of the five columns or repeating a term returns a plain data
+frame, as do <code><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind()</a></code>, <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> and, with the broom column names <code>std.error</code>, <code>conf.low</code>
 and <code>conf.high</code>, <code>tidy()</code>.</p>
     </div>
     <div class="section level2">
@@ -249,7 +249,7 @@ than their nominal level, and the shortfall grows with the autocorrelation.
 For the mean of 156 values from an AR(1) process, nominal 90% intervals
 from 200 replicates covered the true mean in about 81% of 2,000 simulated
 series when the autocorrelation was 0.5 and blocks were 6 rows long, and in
-about 71% when it was 0.8, rising to about 75% with blocks of 13 rows.
+about 68% when it was 0.8, rising to about 75% with blocks of 13 rows.
 Circular blocks gave much the same figures. Read the intervals as a lower
 bound on the uncertainty.</p>
 <p>The block length is checked against the series it resamples: longer than

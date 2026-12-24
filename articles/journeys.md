@@ -611,7 +611,10 @@ ChannelAttribution::markov_model(
 
 For `order = 1`, ChannelAttribution and
 [`markov_removal()`](https://elkronos.github.io/mediamix/reference/markov_removal.md)
-should agree up to ChannelAttribution’s simulation error.
+should agree up to ChannelAttribution’s simulation error, as long as its
+random walks are not cut short. By default it stops each walk after a
+limited number of steps, which lowers the removal effects slightly;
+`max_step = 1000` avoids that.
 
 ## What attribution cannot tell you
 

@@ -75,7 +75,10 @@ hand the output of
 [`as_channel_paths()`](https://elkronos.github.io/mediamix/reference/as_channel_paths.md)
 to ChannelAttribution, whose `markov_model()` implements the same
 removal-effect definition in C++. For `order = 1` the two agree up to
-the error of ChannelAttribution's simulation.
+the error of ChannelAttribution's simulation, provided its walks are
+long enough: `markov_model()` cuts each walk off after `max_step` steps,
+by default the length of the longest observed path, which lowers its
+removal effects a little. Pass `max_step = 1000` to compare the two.
 
 Removal effects are sensitive to journey construction: repeats collapsed
 or not, direct traffic kept or dropped, lookback length. That is the

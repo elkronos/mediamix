@@ -118,12 +118,15 @@ be <code>POSIXct</code>, <code>Date</code>, numeric (a period index), or charact
 <dd><p>Name of a column flagging conversion events, as a string,
 or <code>NULL</code>. Logical, numeric where non-zero means converted, or character
 holding numbers or <code>"true"</code>/<code>"false"</code>, <code>"yes"</code>/<code>"no"</code>, <code>"t"</code>/<code>"f"</code>,
-<code>"y"</code>/<code>"n"</code>. Any other character value is an error.</p></dd>
+<code>"y"</code>/<code>"n"</code>. Any other character value is an error. A missing or blank
+value means not converted.</p></dd>
 
 
 <dt id="arg-value">value<a class="anchor" aria-label="anchor" href="#arg-value"></a></dt>
 <dd><p>Name of a column holding conversion value (revenue), as a
-string, or <code>NULL</code>. Only read on rows where <code>conversion</code> is true.</p></dd>
+string, or <code>NULL</code>. Only read on rows where <code>conversion</code> is true. A
+conversion with a missing value adds nothing to credited value, and a
+message says how many there are.</p></dd>
 
 
 <dt id="arg-lookback">lookback<a class="anchor" aria-label="anchor" href="#arg-lookback"></a></dt>

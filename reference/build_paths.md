@@ -56,12 +56,15 @@ build_paths(
   Name of a column flagging conversion events, as a string, or `NULL`.
   Logical, numeric where non-zero means converted, or character holding
   numbers or `"true"`/`"false"`, `"yes"`/`"no"`, `"t"`/`"f"`,
-  `"y"`/`"n"`. Any other character value is an error.
+  `"y"`/`"n"`. Any other character value is an error. A missing or blank
+  value means not converted.
 
 - value:
 
   Name of a column holding conversion value (revenue), as a string, or
-  `NULL`. Only read on rows where `conversion` is true.
+  `NULL`. Only read on rows where `conversion` is true. A conversion
+  with a missing value adds nothing to credited value, and a message
+  says how many there are.
 
 - lookback:
 

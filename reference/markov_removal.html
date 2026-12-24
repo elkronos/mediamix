@@ -136,7 +136,10 @@ higher-order chains, or journey tables with millions of distinct paths,
 hand the output of <code><a href="as_channel_paths.html">as_channel_paths()</a></code> to <span class="pkg">ChannelAttribution</span>, whose
 <code>markov_model()</code> implements the same removal-effect definition in C++. For
 <code>order = 1</code> the two agree up to the error of <span class="pkg">ChannelAttribution</span>'s
-simulation.</p>
+simulation, provided its walks are long enough: <code>markov_model()</code> cuts each
+walk off after <code>max_step</code> steps, by default the length of the longest
+observed path, which lowers its removal effects a little. Pass
+<code>max_step = 1000</code> to compare the two.</p>
 <p>Removal effects are sensitive to journey construction: repeats collapsed or
 not, direct traffic kept or dropped, lookback length. That is the argument
 for <code><a href="build_paths.html">build_paths()</a></code> making each an explicit choice.</p>

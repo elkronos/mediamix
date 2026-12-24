@@ -81,7 +81,7 @@ memory is one number per series: the last $`a_t`$, reported before the
 [`prep()`](https://recipes.tidymodels.org/reference/prep.html) also
 keeps each geography’s training time points and media values, so that
 new data repeating the last periods of training is filtered exactly too.
-For this training set they take up 23.4 kB, and they are media only,
+For this training set they take up 23.6 kB, and they are media only,
 never the outcome.
 
 Baking new data that continues the training series warm-starts the

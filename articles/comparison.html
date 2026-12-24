@@ -237,7 +237,8 @@ default.</li>
 <code><a href="https://rdrr.io/pkg/ChannelAttribution/man/markov_model.html" class="external-link">ChannelAttribution::markov_model()</a></code> implement the same
 removal-effect definition, and the package’s tests compare the two
 whenever ChannelAttribution is installed; small differences come from
-ChannelAttribution’s simulation. Export with
+ChannelAttribution’s simulation and from its default limit on the length
+of a simulated walk (raise it with <code>max_step</code>). Export with
 <code>as_channel_paths(sep = "&gt;")</code> and pass the same
 <code>sep</code> to <code>markov_model()</code>.</li>
 </ul>

@@ -93,9 +93,10 @@ in R, with no compiled code and no Python:
   [`ChannelAttribution::markov_model()`](https://rdrr.io/pkg/ChannelAttribution/man/markov_model.html)
   implement the same removal-effect definition, and the package’s tests
   compare the two whenever ChannelAttribution is installed; small
-  differences come from ChannelAttribution’s simulation. Export with
-  `as_channel_paths(sep = ">")` and pass the same `sep` to
-  `markov_model()`.
+  differences come from ChannelAttribution’s simulation and from its
+  default limit on the length of a simulated walk (raise it with
+  `max_step`). Export with `as_channel_paths(sep = ">")` and pass the
+  same `sep` to `markov_model()`.
 
 ## Reference
 

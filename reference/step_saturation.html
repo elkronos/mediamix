@@ -193,7 +193,8 @@ same thing across all three bounded curves.</p>
 it is set by the largest geography: a small one sits near the bottom of the
 curve and never saturates. With <code>by</code>, each group's reference comes from its
 own training rows. A group not seen during <code><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep()</a></code> uses the pooled
-reference, the one computed over every training row, with a warning. So
+reference, the one computed over every training row (or, where that is not
+positive, over the groups with a positive one), with a warning. So
 does a group whose own training values give no positive reference, such as
 one where a channel never ran; <code><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep()</a></code> warns about those.</p>
     </div>
@@ -219,7 +220,8 @@ treated as zero spend, and negative values are clamped to zero with a
 warning. The commonest way to produce negatives is a <code><a href="https://recipes.tidymodels.org/reference/step_normalize.html" class="external-link">step_normalize()</a></code>
 earlier in the recipe, which centres each column on its mean and therefore
 sends about half of every column below zero. Saturate first, or normalise
-something other than the media. Infinite values are an error.</p>
+something other than the media. The reference level is learned from the
+values read the same way. Infinite values are an error.</p>
     </div>
     <div class="section level2">
     <h2 id="tidying">Tidying<a class="anchor" aria-label="anchor" href="#tidying"></a></h2>

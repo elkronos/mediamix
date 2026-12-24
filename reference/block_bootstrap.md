@@ -118,17 +118,19 @@ block_bootstrap(
 ## Value
 
 An object of class `mm_bootstrap`: a data frame with one row per element
-of the statistic and columns `term`, `estimate` (on the original data),
-`lower`, `upper` (percentile interval) and `std_error`, with the
-replicate matrix attached as the attribute `"replicates"` (one row per
-replicate, one column per term). Replicates in which `statistic` failed
-are dropped and counted in a message that quotes the first error. Each
-term's interval and standard error use the replicates in which that term
-is finite; missing or infinite values stay in the replicate matrix and
-are counted per term in a message.
+of the statistic and columns `term`, `estimate` (on the original rows,
+group by group and, with `index`, in period order), `lower`, `upper`
+(percentile interval) and `std_error`, with the replicate matrix
+attached as the attribute `"replicates"` (one row per replicate, one
+column per term). Replicates in which `statistic` failed are dropped and
+counted in a message that quotes the first error. Each term's interval
+and standard error use the replicates in which that term is finite;
+missing or infinite values stay in the replicate matrix and are counted
+per term in a message.
 
 Subsetting the rows keeps the replicate matrix in step with the terms.
-Removing one of the five columns returns a plain data frame, as do
+Removing one of the five columns or repeating a term returns a plain
+data frame, as do [`rbind()`](https://rdrr.io/r/base/cbind.html),
 [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) and, with
 the broom column names `std.error`, `conf.low` and `conf.high`,
 `tidy()`.
@@ -188,7 +190,7 @@ than their nominal level, and the shortfall grows with the
 autocorrelation. For the mean of 156 values from an AR(1) process,
 nominal 90% intervals from 200 replicates covered the true mean in about
 81% of 2,000 simulated series when the autocorrelation was 0.5 and
-blocks were 6 rows long, and in about 71% when it was 0.8, rising to
+blocks were 6 rows long, and in about 68% when it was 0.8, rising to
 about 75% with blocks of 13 rows. Circular blocks gave much the same
 figures. Read the intervals as a lower bound on the uncertainty.
 

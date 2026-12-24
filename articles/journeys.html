@@ -597,7 +597,10 @@ the journeys in exactly the format it expects:</p>
 <span><span class="co">#&gt; 10      (missing)             46.88</span></span></code></pre></div>
 <p>For <code>order = 1</code>, ChannelAttribution and
 <code><a href="../reference/markov_removal.html">markov_removal()</a></code> should agree up to ChannelAttribution’s
-simulation error.</p>
+simulation error, as long as its random walks are not cut short. By
+default it stops each walk after a limited number of steps, which lowers
+the removal effects slightly; <code>max_step = 1000</code> avoids
+that.</p>
 </div>
 <div class="section level2">
 <h2 id="what-attribution-cannot-tell-you">What attribution cannot tell you<a class="anchor" aria-label="anchor" href="#what-attribution-cannot-tell-you"></a>

@@ -87,6 +87,76 @@
 
 ### Bug fixes
 
+- `attribute(by =)` gives each segment its own label when the column
+  holds 64-bit integers, as
+  [`data.table::fread()`](https://rdrr.io/pkg/data.table/man/fread.html)
+  reads long ids. Segments were labelled `NA` or with another segment’s
+  value.
+- [`build_paths()`](https://elkronos.github.io/mediamix/reference/build_paths.md)
+  keeps long numeric channel codes apart; codes that agree in their
+  first 15 digits were merged into one channel. 100000 is now written
+  “100000” rather than “1e+05”.
+- [`build_paths()`](https://elkronos.github.io/mediamix/reference/build_paths.md)
+  keeps a touch that falls exactly on a `gap` or `lookback` boundary
+  inside it. Rounding put some outside, such as a seven-hour gap given
+  as a `difftime`. An unknown `tz`, which was read as UTC, and infinite
+  timestamps are refused, and conversions without a value are reported.
+- [`contributions()`](https://elkronos.github.io/mediamix/reference/contributions.md)
+  warns when another model term, such as `tv:region` or `I(tv^2)`, also
+  uses a media column, since that part of the channel’s effect is not in
+  its contribution.
+- [`block_bootstrap()`](https://elkronos.github.io/mediamix/reference/block_bootstrap.md)
+  computes the estimate on rows in the order its replicates use. A
+  statistic that depends on row order, such as an autocorrelation, could
+  give an estimate far outside its own interval when the rows were not
+  sorted. [`rbind()`](https://rdrr.io/r/base/cbind.html) of two results
+  gives a plain data frame, rather than one headed by the first result’s
+  settings.
+- [`diagnose_media()`](https://elkronos.github.io/mediamix/reference/diagnose_media.md)
+  and the tuners treat a series that varies only by rounding error as
+  constant. The first reported variance inflation factors below 1, and
+  the second a carryover fitted to noise.
+  [`diagnose_media()`](https://elkronos.github.io/mediamix/reference/diagnose_media.md)
+  also says when a channel or series has too few values to assess.
+- [`tune_carryover()`](https://elkronos.github.io/mediamix/reference/tune_carryover.md)
+  and
+  [`tune_carryover_joint()`](https://elkronos.github.io/mediamix/reference/tune_carryover_joint.md)
+  leave periods with a missing KPI out before calling `metric_fn`, give
+  ordered factors treatment dummies as documented, whatever
+  `options("contrasts")` says, and try a decay repeated up to rounding
+  once.
+- [`tune_carryover_joint()`](https://elkronos.github.io/mediamix/reference/tune_carryover_joint.md)
+  works for a KPI in very small units, where it stayed at its starting
+  values, and reports profiles at the selected values when it stops at
+  `max_iter`.
+- [`step_adstock()`](https://elkronos.github.io/mediamix/reference/step_adstock.md)
+  stops when the index is a date in training and a date-time in the new
+  data, or the reverse, or a plain number in only one of them. Dates and
+  date-times count different units, so all carryover was lost, without a
+  warning in some cases. Both steps read 64-bit integer media correctly
+  in [`bake()`](https://recipes.tidymodels.org/reference/bake.html) when
+  bit64 is not loaded.
+- [`step_saturation()`](https://elkronos.github.io/mediamix/reference/step_saturation.md)
+  learns the reference level from values read as
+  [`bake()`](https://recipes.tidymodels.org/reference/bake.html) reads
+  them, with missing and negative ones as zero, which changes `"mean"`,
+  `"q95"` and `"q99"` references for such columns. With `by`, a channel
+  that ran in few groups no longer stops
+  [`prep()`](https://recipes.tidymodels.org/reference/prep.html) when
+  its groups have references.
+- [`as_channel_paths()`](https://elkronos.github.io/mediamix/reference/as_channel_paths.md)
+  and
+  [`top_paths()`](https://elkronos.github.io/mediamix/reference/top_paths.md)
+  refuse a separator that overlaps the end of a channel name,
+  [`markov_removal()`](https://elkronos.github.io/mediamix/reference/markov_removal.md)
+  names the states of a factor `channel` by its labels, and a channel
+  called “NaN” has its touches counted.
+- The help for
+  [`markov_removal()`](https://elkronos.github.io/mediamix/reference/markov_removal.md)
+  says that ChannelAttribution’s default limit on walk length lowers its
+  removal effects, and
+  [`?block_bootstrap`](https://elkronos.github.io/mediamix/reference/block_bootstrap.md)
+  corrects one coverage figure from 71% to 68%.
 - [`tune_carryover()`](https://elkronos.github.io/mediamix/reference/tune_carryover.md)’s
   default fit checks each training window for constant media. It checked
   only the whole series, so when spend held steady and varied later, a

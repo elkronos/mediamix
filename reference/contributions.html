@@ -159,6 +159,10 @@ makes contributions sum exactly to the fitted value, and it means the
 baseline is not "organic demand" but "everything this decomposition does not
 attribute to media". Reporting it as organic demand makes a marketing mix
 deliverable look more precise than it is.</p>
+<p>Only the column's own coefficient is counted. When another term reads the
+same column, such as <code>tv:region</code> or <code>I(tv^2)</code>, its effect is not in the
+channel's contribution, and a warning names the term. Give each such term
+its own column of <code>media</code>, named after its coefficient, to count it.</p>
 <p>Contributions inherit whatever the model's identification is worth. If two
 channels are collinear the split between them is arbitrary even when the
 total is well estimated, and if the model dropped a coefficient outright

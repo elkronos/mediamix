@@ -108,6 +108,12 @@ the baseline is not "organic demand" but "everything this decomposition
 does not attribute to media". Reporting it as organic demand makes a
 marketing mix deliverable look more precise than it is.
 
+Only the column's own coefficient is counted. When another term reads
+the same column, such as `tv:region` or `I(tv^2)`, its effect is not in
+the channel's contribution, and a warning names the term. Give each such
+term its own column of `media`, named after its coefficient, to count
+it.
+
 Contributions inherit whatever the model's identification is worth. If
 two channels are collinear the split between them is arbitrary even when
 the total is well estimated, and if the model dropped a coefficient
