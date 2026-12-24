@@ -63,8 +63,9 @@ the other two.
 Pairs where \code{x} or \code{y} is missing or non-finite are dropped before fitting.
 With fewer than two pairs left the slope is zero and the intercept is the
 one remaining \code{y}, or \code{NA} when none remains. Otherwise the slope is set to
-zero when \code{x} has no spread relative to its own scale, so the answer does
-not depend on the units \code{x} is measured in.
+zero when \code{x} is constant to within about one part in ten million of its own
+scale, the tolerance at which \code{\link[stats:lm]{stats::lm()}} drops a column, so the answer
+does not depend on the units \code{x} is measured in.
 }
 \examples{
 set.seed(1)

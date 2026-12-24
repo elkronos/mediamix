@@ -36,6 +36,11 @@
 #'   half the series for `scheme = "rolling_origin"`, and to
 #'   `floor(n / (k + 1))` for `scheme = "k_fold_forward"`, in both cases
 #'   rounded down.
+#'   Spend should vary within this window. When it holds steady there, the
+#'   response is not identified, and the first forecasts after spend changes
+#'   can be wrong by orders of magnitude and decide the result; set `initial`
+#'   past the first change. Periods whose `y` is missing count towards the
+#'   window but fit nothing, so allow for them too.
 #' @param assess Number of periods assessed per split. Used by
 #'   `scheme = "rolling_origin"` only; the forward-block scheme's assessment
 #'   sizes are determined by `k` and the series length.
@@ -355,10 +360,7 @@ tune_carryover <- function(x, y,
   eval_one <- function(i) {
     z <- .mm_adstock_cv(x, grid$decay[i], grid$max_lag[i], normalise,
                         warm_start, warm_periods, layout)
-    folds <- if (fast) .mm_cv_fast(z, y_cv, splits) else NULL
-    if (!is.null(folds)) return(folds)
-    # The fast path declined this grid point as numerically unsafe, or a
-    # model other than the bare default is in use.
+    if (fast) return(.mm_cv_fast(z, y_cv, splits))
     if (default_model && !is.null(ctrl)) {
       return(.mm_cv_ols(cbind(media = z, ctrl_mat), y_cv, splits))
     }
@@ -605,18 +607,16 @@ tidy.mm_carryover <- function(x, ...) {
     ), call = call)
   }
   if (!is.null(by)) {
-    if (is.data.frame(by)) {
-      by <- do.call(paste, c(lapply(by, as.character), list(sep = "\x1f")))
-    }
-    if (!is.atomic(by) || length(by) != n) {
+    len <- if (is.data.frame(by)) nrow(by) else length(by)
+    if (!(is.data.frame(by) || is.atomic(by)) || len != n) {
       cli::cli_abort("{.arg by} must have one value per row ({n}), not \\
-                      {length(by)}.", call = call)
+                      {len}.", call = call)
     }
-    if (anyNA(by)) {
-      cli::cli_abort("{.arg by} must not contain missing values.", call = call)
-    }
-    by <- as.character(by)
+    # The same keys as everywhere else in the package, so distinct ids stay
+    # apart and a missing label is refused rather than read as "NA".
+    by <- .mm_check_by(by, n, call = call)
   }
+  .mm_load_int64(index, call = call)
   if (!(is.numeric(index) || inherits(index, c("Date", "POSIXct"))) ||
       is.matrix(index)) {
     cli::cli_abort("{.arg index} must be a numeric, {.cls Date} or \\
@@ -702,9 +702,7 @@ tidy.mm_carryover <- function(x, ...) {
 #' @noRd
 .mm_warm_state <- function(x, decay, max_lag, horizon, by = NULL,
                            period = NULL) {
-  window <- if (decay == 0) 1 else if (decay < 1) {
-    ceiling(log(1 - 0.9) / log(decay))
-  } else Inf
+  window <- if (decay < 1) .mm_window(decay, 0.9) else Inf
   if (is.null(by)) {
     return(adstock_steady_state(x, decay, max_lag = max_lag,
                                 periods = min(window, horizon)))
@@ -822,8 +820,8 @@ tidy.mm_carryover <- function(x, ...) {
 # `fit_ols`, or the answer would depend on which fitter the user happened to
 # pass. Two things secure that: the coefficients come from the same
 # `.mm_ols_from_moments()` the direct fitter uses, and the one place prefix sums
-# can lose precision is detected and handed back to the general path instead of
-# being answered badly: a regressor whose variance is tiny next to its mean
+# can lose precision is detected and fitted directly instead of being answered
+# badly: a regressor whose variance is tiny next to its mean
 # square, where `sum(z^2) - sum(z)^2/n` cancels catastrophically.
 #' @keywords internal
 #' @noRd
@@ -837,23 +835,37 @@ tidy.mm_carryover <- function(x, ...) {
   c_zz <- cumsum(zz * zz)
   c_zy <- cumsum(zz * yy)
 
-  n_ok <- c_n[length(c_n)]
-  if (n_ok >= 2) {
-    spread <- c_zz[length(c_zz)] - c_z[length(c_z)]^2 / n_ok
-    if (!is.finite(spread) || spread < 1e-8 * c_zz[length(c_zz)]) {
-      return(NULL)
-    }
-  }
-
   lapply(splits, function(s) {
     e <- s$train[length(s$train)]
     m <- c_n[e]
     sz <- c_z[e]; sy <- c_y[e]; szz <- c_zz[e]; szy <- c_zy[e]
     sxx <- if (m >= 1) szz - sz * sz / m else NA_real_
     sxy <- if (m >= 1) szy - sz * sy / m else NA_real_
-    fit <- .mm_ols_from_moments(m, sz, sy, sxx, sxy, szz)
+    # Checked on this split's own rows: spend that holds steady early on and
+    # varies later leaves the whole series well spread and an early training
+    # set nearly constant.
+    fit <- if (m >= 2 && !isTRUE(sxx >= 1e-8 * szz)) {
+      fit_ols(z[s$train], y[s$train])
+    } else {
+      .mm_ols_from_moments(m, sz, sy, sxx, sxy, szz)
+    }
     list(actual = y[s$test], pred = fit$intercept + fit$slope * z[s$test])
   })
+}
+
+# A label per row for each series. When two keys read the same once their parts
+# are joined, as ("a / b", "c") and ("a", "b / c") do, the parts are quoted.
+#' @keywords internal
+#' @noRd
+.mm_series_labels <- function(key) {
+  keys <- unique(key)
+  label <- .mm_show_key(keys)
+  if (anyDuplicated(label) > 0L) {
+    label <- vapply(.mm_split_key(keys), function(p) {
+      paste(encodeString(p, quote = "\""), collapse = " / ")
+    }, character(1))
+  }
+  label[match(key, keys)]
 }
 
 # Out-of-sample predictions as a table: for each candidate's fold set in
@@ -872,7 +884,7 @@ tidy.mm_carryover <- function(x, ...) {
                      row = as.integer(row))
   if (!is.null(index)) base$index <- index[row]
   if (!is.null(layout$by)) {
-    base$group <- gsub("\x1f", " / ", layout$by[row], fixed = TRUE)
+    base$group <- .mm_series_labels(layout$by)[row]
   }
   k <- length(sets)
   out <- base[rep(seq_len(m), k), , drop = FALSE]
@@ -1195,7 +1207,14 @@ tidy.mm_carryover <- function(x, ...) {
   if (cores <= 1L) return(lapply(idx, fun))
   each <- .mm_try_each(fun)
   if (.Platform$OS.type == "unix") {
-    return(parallel::mclapply(idx, each, mc.cores = cores))
+    out <- parallel::mclapply(idx, each, mc.cores = cores)
+    # A worker the system kills, usually for memory, returns NULL for every
+    # element it held rather than an error.
+    out[vapply(out, is.null, logical(1))] <- list(try(
+      stop("the worker process ended before returning a result."),
+      silent = TRUE
+    ))
+    return(out)
   }
   cl <- parallel::makePSOCKcluster(cores)
   on.exit(parallel::stopCluster(cl), add = TRUE)

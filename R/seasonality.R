@@ -22,12 +22,15 @@
 #'   named list of `Date` vectors for one flag per element. Dates may repeat
 #'   and need not be sorted, but must not be missing.
 #' @param period Length of each row's period: a single positive number of
-#'   days, or a `difftime`. `NULL` (the default) takes the median step between
-#'   consecutive distinct dates in `index`, which is 7 for weekly data and 1
-#'   for daily data.
+#'   days, or a `difftime`. `NULL` (the default) reads it from `index`: 7 days
+#'   for weekly data, 1 for daily data, and calendar months for monthly data.
+#'   See *Details*.
 #' @param align Where each date sits in its period: `"start"` (the default)
 #'   when dates mark the first day of the period, as week-commencing dates
 #'   do, or `"end"` when they mark the last day, as week-ending dates do.
+#' @param by Optional series of each row, for a panel: a vector with one value
+#'   per element of `index`, or a data frame of key columns. Periods are then
+#'   read from the dates of each series on its own.
 #'
 #' @return A data frame with one row per element of `index`, in the same
 #'   order, and default row names.
@@ -51,20 +54,29 @@
 #' harmonic adds two columns, and so two coefficients to the model; the first
 #' few describe a smooth seasonal shape, and later ones sharper peaks.
 #'
-#' **Holiday flags.** Each date in `index` marks one end of a period of
-#' `period` days. With `align = "start"` the period runs from the date up to,
+#' **Holiday flags.** Each date in `index` marks one end of a period, `period`
+#' days long. With `align = "start"` the period runs from the date up to,
 #' but not including, the date plus `period`; with `align = "end"` it runs
 #' from the day after the date minus `period` up to and including the date. A
 #' row is flagged when at least one holiday falls inside its period, so with
 #' daily data a row is flagged on the holiday itself. A holiday that falls in
 #' no row's period, such as one in a missing week, is not flagged anywhere.
 #'
-#' Every period has the same length, which suits daily and weekly data.
-#' When `period` is inferred and some dates are closer together than it, the
-#' periods overlap, a holiday can be flagged in two rows, and a warning says
-#' so. That happens with monthly data, whose months run from 28 to 31 days,
-#' and with a panel whose series start their weeks on different days. Give
-#' `period` for the panel, and flag monthly data by each holiday's month.
+#' When `period` is not given, it is read from `index`:
+#'
+#' * Dates that all fall on the same day of the month, up to the 28th, mark
+#'   calendar periods of whole months, so monthly, quarterly and yearly data
+#'   get their true lengths. With `align = "end"`, so do dates that are all the
+#'   last day of a month.
+#' * Otherwise every period has the same length, the median step. A warning says
+#'   so when periods then overlap, so that a holiday can be flagged in two rows,
+#'   or when a holiday falls between two rows because one period is longer than
+#'   the rest, as in a 4-4-5 calendar.
+#'
+#' For a panel, give `by`, and each series' periods are read from its own dates.
+#' Without it the dates are pooled, and weekly series that start on different
+#' days come out with periods of a few days, which miss holidays. A warning says
+#' so when the dates fall on two to four weekdays.
 #'
 #' @seealso [tune_carryover()] and [tune_carryover_joint()], which take
 #'   control columns as `controls`; [mm_weekly], whose `seasonality` and
@@ -125,7 +137,8 @@ fourier_terms <- function(index, harmonics = 2, cycle = NULL,
 #' @rdname seasonality
 #' @export
 holiday_flags <- function(index, holidays, period = NULL,
-                          align = c("start", "end"), prefix = "holiday") {
+                          align = c("start", "end"), prefix = "holiday",
+                          by = NULL) {
   align <- match.arg(align)
   .mm_check_prefix(prefix)
   .mm_check_date_index(index)
@@ -135,36 +148,19 @@ holiday_flags <- function(index, holidays, period = NULL,
   # with a time, prints as its day and is flagged as that day.
   day <- floor(as.numeric(index))
 
-  if (is.null(period)) {
-    span <- .mm_infer_period(day)
-    if (!is.finite(span)) {
-      cli::cli_abort(c(
-        "{.arg period} cannot be inferred from fewer than two distinct dates.",
-        i = "Give the length of each period, for example \\
-             {.code period = 7} for weekly data."
-      ))
-    }
-    steps <- diff(sort(unique(day)))
-    if (any(steps < span)) {
-      shown <- .mm_format_num(span)
-      cli::cli_warn(c(
-        "Some dates in {.arg index} are closer together than the inferred \\
-         period of {shown} days, so their periods overlap.",
-        i = "A holiday inside an overlap is flagged in both rows.",
-        i = "Give {.arg period} to set the length of every period."
-      ))
-    }
+  by <- .mm_check_by(by, length(day))
+  bounds <- if (is.null(period)) {
+    .mm_holiday_bounds(day, by, sets, align)
   } else {
-    span <- .mm_period_value(period, index)
+    .mm_span_bounds(day, .mm_period_value(period, index), align)
   }
 
+  # From the first day up to but not including `to`, or from the day after
+  # `from` up to and including the last day.
+  open <- align == "start"
   cols <- lapply(sets, function(h) {
-    inside <- if (align == "start") {
-      findInterval(day + span, h, left.open = TRUE) -
-        findInterval(day, h, left.open = TRUE)
-    } else {
-      findInterval(day, h) - findInterval(day - span, h)
-    }
+    inside <- findInterval(bounds$to, h, left.open = open) -
+      findInterval(bounds$from, h, left.open = open)
     as.integer(inside > 0L)
   })
   as.data.frame(cols, optional = TRUE)
@@ -172,6 +168,170 @@ holiday_flags <- function(index, holidays, period = NULL,
 
 #' @keywords internal
 #' @noRd
+# The first and last day of rows whose periods are all `span` days long.
+#' @keywords internal
+#' @noRd
+.mm_span_bounds <- function(day, span, align) {
+  if (align == "start") list(from = day, to = day + span) else
+    list(from = day - span, to = day)
+}
+
+# Bounds read from the dates of each series on its own. A series with a single
+# date borrows the median period length of the others. A warning that several
+# series give is shown once.
+#' @keywords internal
+#' @noRd
+.mm_holiday_bounds <- function(day, by, sets, align, call = parent.frame()) {
+  groups <- if (is.null(by)) list(seq_along(day)) else
+    split(seq_along(day), factor(by, levels = unique(by)))
+  blank <- rep(NA_real_, length(day))
+  out <- list(from = blank, to = blank)
+  short <- vapply(groups, function(g) {
+    length(unique(day[g][!is.na(day[g])])) < 2L
+  }, logical(1))
+  if (all(short)) {
+    cli::cli_abort(c(
+      "{.arg period} cannot be inferred from fewer than two distinct dates.",
+      i = "Give the length of each period, for example \\
+           {.code period = 7} for weekly data."
+    ), call = call)
+  }
+  seen <- character(0)
+  spans <- numeric(0)
+  withCallingHandlers(
+    for (g in groups[!short]) {
+      b <- .mm_month_bounds(day[g], align)
+      if (is.null(b)) {
+        span <- .mm_holiday_span(day[g], sets, align, single = is.null(by),
+                                 call = call)
+        b <- .mm_span_bounds(day[g], span, align)
+      }
+      out$from[g] <- b$from
+      out$to[g] <- b$to
+      spans <- c(spans, stats::median(b$to - b$from, na.rm = TRUE))
+    },
+    warning = function(w) {
+      msg <- conditionMessage(w)
+      if (msg %in% seen) invokeRestart("muffleWarning")
+      seen <<- c(seen, msg)
+    }
+  )
+  for (g in groups[short]) {
+    b <- .mm_span_bounds(day[g], stats::median(spans), align)
+    out$from[g] <- b$from
+    out$to[g] <- b$to
+  }
+  out
+}
+
+# Calendar periods, when the dates mark whole months, quarters or years: all on
+# one day of the month, or, for `align = "end"`, all on the last day of theirs.
+# Returns each row's bounds, or NULL when the dates are not of that kind or
+# their spacing changes, as when quarterly rows turn monthly.
+#' @keywords internal
+#' @noRd
+.mm_month_bounds <- function(day, align) {
+  lt <- as.POSIXlt(as.Date(day, origin = "1970-01-01"))
+  month <- 12 * lt$year + lt$mon
+  steps <- diff(sort(unique(month)))
+  step <- stats::median(steps)
+  if (!isTRUE(step >= 1 && all(steps %% step == 0))) return(NULL)
+  # Day number of the first of a month counted from January 1900.
+  first <- function(m) {
+    u <- unique(m[!is.na(m)])
+    start <- as.Date(sprintf("%04d-%02d-01", as.integer(1900 + u %/% 12),
+                             as.integer(u %% 12 + 1)))
+    as.numeric(start)[match(m, u)]
+  }
+  known <- !is.na(day)
+  dom <- unique(lt$mday[known])
+  if (length(dom) == 1L && dom <= 28L) {
+    other <- first(month + if (align == "start") step else -step) + dom - 1
+    return(if (align == "start") list(from = day, to = other) else
+      list(from = other, to = day))
+  }
+  if (align == "end" && all(day[known] == first(month + 1)[known] - 1)) {
+    return(list(from = first(month + 1 - step) - 1, to = day))
+  }
+  NULL
+}
+
+# Distinct dates that could be two to four weekly series on different weekdays.
+# Their pooled median step is a few days, not a week. The dates alone cannot
+# tell them from one series that has rows only on those weekdays.
+#' @keywords internal
+#' @noRd
+.mm_is_staggered_weeks <- function(days) {
+  series <- split(days, days %% 7)
+  length(series) >= 2L && length(series) <= 4L &&
+    all(lengths(series) >= 2L) &&
+    all(vapply(series, function(d) stats::median(diff(d)) == 7, logical(1)))
+}
+
+# The period inferred from the dates, with a warning when one length cannot
+# describe them all.
+#' @keywords internal
+#' @noRd
+.mm_holiday_span <- function(day, sets, align, single = TRUE,
+                             call = parent.frame()) {
+  days <- sort(unique(day))
+  span <- .mm_infer_period(day)
+  if (single && .mm_is_staggered_weeks(days)) {
+    shown <- if (span == 1) "1 day" else paste(.mm_format_num(span), "days")
+    cli::cli_warn(c(
+      "The rows of {.arg index} fall on a few weekdays only, and each period \\
+       is taken as {shown}.",
+      i = "If {.arg index} holds several weekly series that start on \\
+           different days, give {.arg by}, or {.code period = 7}."
+    ), call = call)
+    return(span)
+  }
+  if (any(diff(days) < span)) {
+    shown <- .mm_format_num(span)
+    cli::cli_warn(c(
+      "Some dates in {.arg index} are closer together than the inferred \\
+       period of {shown} days, so their periods overlap.",
+      i = "A holiday inside an overlap is flagged in both rows.",
+      i = "Give {.arg period} to set the length of every period."
+    ), call = call)
+  }
+  .mm_warn_uncovered(sets, days, span, align, call = call)
+  span
+}
+
+# Holidays that fall between two neighbouring rows but in neither row's
+# period, because that step is longer than the inferred period, as the
+# five-week period of a 4-4-5 calendar is. A step of two periods or more is a
+# missing row instead, whose holidays belong to no row.
+#' @keywords internal
+#' @noRd
+.mm_warn_uncovered <- function(sets, days, span, align,
+                               call = parent.frame()) {
+  h <- sort(unique(unlist(sets, use.names = FALSE)))
+  left <- findInterval(h, days, left.open = align == "end")
+  inner <- left >= 1L & left < length(days)
+  h <- h[inner]
+  left <- left[inner]
+  step <- days[left + 1L] - days[left]
+  out <- if (align == "start") {
+    h >= days[left] + span
+  } else {
+    h <= days[left + 1L] - span
+  }
+  lost <- h[out & step < 2 * span]
+  if (length(lost) == 0L) return(invisible(NULL))
+  shown <- .mm_format_num(span)
+  example <- format(as.Date(lost[[1L]], origin = "1970-01-01"))
+  cli::cli_warn(c(
+    "{length(lost)} holiday{?s} {?falls/fall} between two rows of \\
+     {.arg index} and {?is/are} not flagged, for example {example}.",
+    i = "The rows there are further apart than the inferred period of \\
+         {shown} days.",
+    i = "Periods of different lengths need their own flag, set from each \\
+         period's first and last day."
+  ), call = call)
+}
+
 .mm_check_prefix <- function(prefix, call = parent.frame()) {
   if (!.mm_is_string(prefix) || !nzchar(prefix)) {
     cli::cli_abort("{.arg prefix} must be a single non-empty string.",

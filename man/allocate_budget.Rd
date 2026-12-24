@@ -95,7 +95,10 @@ increment at a time, each to the channel whose next increment returns
 most, can leave the channel unfunded however well it pays further up.
 Comparing every level of every channel avoids that. Nothing between grid
 points is searched, so the answer is only as fine as the step; rerun with
-a larger \code{steps} to check that it has settled. Where every curve is
+a larger \code{steps} to check that it has settled. The one exception is the
+current split: when it spends \code{total}, is within the bounds and returns
+more than every grid point, it is the recommendation, so the predicted
+response is never below that of an allowed current plan. Where every curve is
 concave and no bound binds, the channels' \code{mroi} values come out close to
 equal; a channel held at a bound can have a higher or a lower one.
 

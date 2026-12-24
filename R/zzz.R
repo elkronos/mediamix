@@ -101,16 +101,18 @@
 
 # One grouping column as text. A missing label would be pasted into the
 # string "NA" and merged with a real group of that name, so it aborts.
-# Numbers are written with 15 significant digits whatever their storage type,
+# Numbers are written with all their digits whatever their storage type,
 # so a geography coded 1e5 in one data set and 100000L in another is one
 # group; date-times are written in UTC, so the key does not depend on the
 # session's time zone.
 #' @keywords internal
 #' @noRd
 .mm_key_part <- function(x, col, call = parent.frame()) {
-  if (anyNA(x)) {
+  .mm_load_int64(x, call = call)
+  miss <- .mm_is_missing(x)
+  if (any(miss)) {
     cli::cli_abort(c(
-      "Grouping column {.val {col}} has {sum(is.na(x))} missing value{?s}.",
+      "Grouping column {.val {col}} has {sum(miss)} missing value{?s}.",
       i = "Every row needs a group. Fill in or drop the missing labels first."
     ), call = call)
   }

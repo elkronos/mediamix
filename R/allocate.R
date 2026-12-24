@@ -50,7 +50,10 @@
 #' most, can leave the channel unfunded however well it pays further up.
 #' Comparing every level of every channel avoids that. Nothing between grid
 #' points is searched, so the answer is only as fine as the step; rerun with
-#' a larger `steps` to check that it has settled. Where every curve is
+#' a larger `steps` to check that it has settled. The one exception is the
+#' current split: when it spends `total`, is within the bounds and returns
+#' more than every grid point, it is the recommendation, so the predicted
+#' response is never below that of an allowed current plan. Where every curve is
 #' concave and no bound binds, the channels' `mroi` values come out close to
 #' equal; a channel held at a bound can have a higher or a lower one.
 #'
@@ -197,6 +200,14 @@ allocate_budget <- function(plan, spec, coefficients, total = NULL,
     recommended <- pmin(upper, pmax(lower, search()))
     then <- vapply(channels, function(ch) response(ch, recommended[[ch]]),
                    numeric(1))
+    # The current split is rarely a point of the grid. When it is allowed and
+    # returns more than the best point, it is the better recommendation.
+    allowed <- all(current >= lower & current <= upper) &&
+      abs(sum(current) - total) <= 1e-9 * total
+    if (allowed && isTRUE(sum(now) > sum(then))) {
+      recommended <- current
+      then <- now
+    }
     mroi <- vapply(channels, function(ch) {
       r <- recommended[[ch]]
       if (r <= 0) return(NA_real_)

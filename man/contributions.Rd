@@ -110,6 +110,10 @@ contribution is the factor by which the channel multiplies the predicted
 KPI. To express a channel's effect in KPI units, compare the model's
 predictions with predictions from data in which that channel is set to
 zero.
+
+The same holds for a linear model of a transformed response, such as
+\code{lm(log(revenue) ~ tv)}: contributions are on the scale of \code{log(revenue)},
+and a warning says so.
 }
 
 \examples{

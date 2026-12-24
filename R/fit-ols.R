@@ -38,8 +38,9 @@
 #' Pairs where `x` or `y` is missing or non-finite are dropped before fitting.
 #' With fewer than two pairs left the slope is zero and the intercept is the
 #' one remaining `y`, or `NA` when none remains. Otherwise the slope is set to
-#' zero when `x` has no spread relative to its own scale, so the answer does
-#' not depend on the units `x` is measured in.
+#' zero when `x` is constant to within about one part in ten million of its own
+#' scale, the tolerance at which [stats::lm()] drops a column, so the answer
+#' does not depend on the units `x` is measured in.
 #'
 #' @seealso [tune_carryover()], which uses `fit_ols()` and [rmse()] as its
 #'   defaults.
@@ -87,13 +88,15 @@ fit_ols <- function(x, y) {
 # the prefix-sum fast path inside `tune_carryover()` route through this, so the
 # two cannot drift apart. The singularity test is relative to the raw sum of
 # squares with no floor, so it treats x measured in billionths exactly as it
-# treats x measured in billions.
+# treats x measured in billions. It is the square of the 1e-7 tolerance at
+# which lm() drops a column: a slope fitted to what is left of an adstock
+# ramp, a ten-millionth of the spend, extrapolates to nonsense.
 #' @keywords internal
 #' @noRd
 .mm_ols_from_moments <- function(n, sx, sy, sxx, sxy, sxx_raw) {
   if (n < 1L) return(list(intercept = NA_real_, slope = 0, n = n))
   if (n < 2L) return(list(intercept = sy / n, slope = 0, n = n))
-  if (!is.finite(sxx) || sxx <= .Machine$double.eps * sxx_raw) {
+  if (!is.finite(sxx) || sxx <= 1e-14 * sxx_raw) {
     return(list(intercept = sy / n, slope = 0, n = n))
   }
   slope <- sxy / sxx

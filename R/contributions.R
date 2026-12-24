@@ -88,6 +88,10 @@
 #' predictions with predictions from data in which that channel is set to
 #' zero.
 #'
+#' The same holds for a linear model of a transformed response, such as
+#' `lm(log(revenue) ~ tv)`: contributions are on the scale of `log(revenue)`,
+#' and a warning says so.
+#'
 #' @seealso [roi()], [response_curve()], [diagnose_media()],
 #'   [plot.mm_contributions()]
 #'
@@ -228,6 +232,17 @@ contributions <- function(media, model, intercept = NULL, index = NULL,
       i = "Each period sums to the linear predictor. Under a log link, \\
            {.code exp()} of a contribution is the factor by which that \\
            channel multiplies the prediction.",
+      i = "See \"Models with a link function\" in {.code ?contributions}."
+    ))
+  }
+
+  altered <- if (bare) NULL else .mm_response_transform(model)
+  if (!is.null(altered)) {
+    cli::cli_warn(c(
+      "The response of {.arg model} is {.code {altered}}, so contributions \\
+       are on that scale.",
+      i = "Unless that is the KPI itself, dividing them by spend does not \\
+           give a return on spend.",
       i = "See \"Models with a link function\" in {.code ?contributions}."
     ))
   }
@@ -391,6 +406,53 @@ contributions <- function(media, model, intercept = NULL, index = NULL,
   fam$link
 }
 
+# The response in the model's formula as text, when it is anything but a
+# column or a rescaling of columns such as revenue / 1000. NULL otherwise.
+#' @keywords internal
+#' @noRd
+.mm_response_transform <- function(model) {
+  f <- tryCatch(stats::formula(model), error = function(e) NULL)
+  if (!inherits(f, "formula") || length(f) != 3L) return(NULL)
+  if (.mm_is_rescaling(f[[2L]])) return(NULL)
+  paste(deparse(f[[2L]]), collapse = " ")
+}
+
+#' @keywords internal
+#' @noRd
+.mm_is_rescaling <- function(e) {
+  # A name, a number, or a constant such as sqrt(2).
+  if (!is.call(e) || length(all.vars(e)) == 0L) return(TRUE)
+  fn <- e[[1L]]
+  if (is.call(fn) && as.character(fn[[1L]]) %in% c("::", ":::")) fn <- fn[[3L]]
+  fn <- if (is.symbol(fn)) as.character(fn) else ""
+  args <- as.list(e)[-1L]
+  each <- function(a) all(vapply(a, .mm_is_rescaling, logical(1)))
+  switch(fn,
+    "$" = , "[[" = , "[" = .mm_is_rescaling(args[[1L]]),
+    "(" = , "I" = , "+" = , "-" = , "cbind" = , "c" = , "as.numeric" = ,
+    "as.double" = , "round" = each(args),
+    # A column multiplied or divided by itself is not a rescaling, and
+    # 1 / revenue has no column above the line.
+    "*" = each(args) &&
+      !any(.mm_columns(args[[1L]]) %in% .mm_columns(args[[2L]])),
+    "/" = each(args) && length(.mm_columns(args[[1L]])) > 0L &&
+      !any(.mm_columns(args[[1L]]) %in% .mm_columns(args[[2L]])),
+    FALSE
+  )
+}
+
+# The columns an expression reads, with d$revenue as one column.
+#' @keywords internal
+#' @noRd
+.mm_columns <- function(e) {
+  if (is.symbol(e)) return(as.character(e))
+  if (!is.call(e)) return(character(0))
+  if (as.character(e[[1L]])[1L] %in% c("$", "[[", "[")) {
+    return(paste(deparse(e), collapse = ""))
+  }
+  unlist(lapply(as.list(e)[-1L], .mm_columns), use.names = FALSE)
+}
+
 #' @keywords internal
 #' @noRd
 .mm_model_predict <- function(model, newdata, link_scale) {
@@ -483,7 +545,8 @@ contributions <- function(media, model, intercept = NULL, index = NULL,
 #' @param spend A data frame of raw (untransformed) spend with one column per
 #'   channel and one row per period, or a named numeric vector of total spend
 #'   per channel. Spend columns are read as numbers: a factor is read by its
-#'   labels, and text that is not a number is an error.
+#'   labels, and text that is not a number is an error. A missing value in a
+#'   data frame counts as zero, with a warning.
 #' @param by Optional group of each row of `spend`, for one row per channel
 #'   per group: the name of a column of `spend`, or a vector (or a data frame
 #'   of key columns) with one value per row of `spend`, as given to
@@ -643,6 +706,7 @@ roi <- function(contributions, spend, by = NULL, index = NULL,
                       {.obj_type_friendly {spend}}.")
     }
   }
+  .mm_load_int64(spend)
   sel <- .mm_roi_rows(contributions, spend, by, index, periods)
   groups <- sel$groups
 
@@ -677,7 +741,18 @@ roi <- function(contributions, spend, by = NULL, index = NULL,
       vapply(values, function(v) sum(v[i], na.rm = TRUE), numeric(1))
     })
   } else {
-    list(spend)
+    list(stats::setNames(as.numeric(spend), names(spend)))
+  }
+  if (is.data.frame(spend)) {
+    gaps <- vapply(values, function(v) sum(is.na(v[sel$keep_s])), integer(1))
+    if (any(gaps > 0L)) {
+      cli::cli_warn(c(
+        "{sum(gaps)} missing value{?s} in {.arg spend} {?is/are} counted as \\
+         zero spend, so the ROI of {.val {common[gaps > 0L]}} leaves out what \\
+         was spent there.",
+        i = "Fill in what is known, and write 0 where nothing was spent."
+      ))
+    }
   }
   if (framed && "period" %in% names(contributions) && is.data.frame(spend) &&
       is.null(index) && length(common) > 0L) {
@@ -919,7 +994,8 @@ roi <- function(contributions, spend, by = NULL, index = NULL,
       x = "It has {length(x)} element{?s}."
     ), call = call)
   }
-  if (anyNA(x)) {
+  .mm_load_int64(x, call = call)
+  if (any(.mm_is_missing(x))) {
     cli::cli_abort("{.arg {arg}} must not contain missing values.", call = call)
   }
   list(keys = .mm_key_values(x), col = col)
@@ -933,7 +1009,8 @@ roi <- function(contributions, spend, by = NULL, index = NULL,
     cli::cli_abort("{.arg periods} must be a vector of one or more periods, \\
                     not {.obj_type_friendly {periods}}.", call = call)
   }
-  if (anyNA(periods)) {
+  .mm_load_int64(periods, call = call)
+  if (any(.mm_is_missing(periods))) {
     cli::cli_abort("{.arg periods} must not contain missing values.",
                    call = call)
   }

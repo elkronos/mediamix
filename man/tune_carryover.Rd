@@ -69,7 +69,12 @@ number to be minimised. Defaults to \code{\link[=rmse]{rmse()}}.}
 \item{initial}{Size of the first training window, in periods. Defaults to
 half the series for \code{scheme = "rolling_origin"}, and to
 \code{floor(n / (k + 1))} for \code{scheme = "k_fold_forward"}, in both cases
-rounded down.}
+rounded down.
+Spend should vary within this window. When it holds steady there, the
+response is not identified, and the first forecasts after spend changes
+can be wrong by orders of magnitude and decide the result; set \code{initial}
+past the first change. Periods whose \code{y} is missing count towards the
+window but fit nothing, so allow for them too.}
 
 \item{assess}{Number of periods assessed per split. Used by
 \code{scheme = "rolling_origin"} only; the forward-block scheme's assessment

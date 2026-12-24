@@ -17,6 +17,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# macOS has its own workflow, macos.yaml: GitHub is often short of those
+# machines, and nothing here should wait for one.
 jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
@@ -26,7 +28,6 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          - {os: macos-latest,   r: 'release'}
           - {os: windows-latest, r: 'release'}
           - {os: ubuntu-latest,  r: 'devel', http-user-agent: 'release'}
           - {os: ubuntu-latest,  r: 'release'}

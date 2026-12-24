@@ -35,9 +35,11 @@ name it leaves out is missing for that replicate.}
 
 \item{block_length}{Rows per block, or periods per block when \code{by} is
 supplied with \code{panel = "shared"}. The default, \code{ceiling(n^(1/3))} with \code{n}
-the number of rows of \code{data}, is the usual rate-optimal order for the
-moving block bootstrap. It is often too short for media data; see
-"Choosing the block length".}
+the length of the series, is the usual rate-optimal order for the moving
+block bootstrap. For a panel, \code{n} is the number of periods with
+\code{panel = "shared"}, and the median group length with
+\code{panel = "independent"}. The default is often too short for media data;
+see "Choosing the block length".}
 
 \item{by}{Optional character vector of grouping columns, for a panel such
 as one series per geography. How the groups are resampled is set by

@@ -64,6 +64,12 @@ mae <- function(actual, predicted, na_rm = TRUE) {
     cli::cli_abort("{.arg actual} and {.arg predicted} must have at least one \\
                     element.", call = call)
   }
+  # A 64-bit integer column stays one through subtraction, and its mean is
+  # then cut to a whole number.
+  .mm_load_int64(actual, call = call)
+  .mm_load_int64(predicted, call = call)
+  actual <- as.numeric(actual)
+  predicted <- as.numeric(predicted)
   if (na_rm) {
     ok <- is.finite(actual) & is.finite(predicted)
     actual <- actual[ok]

@@ -338,6 +338,7 @@ reallocate <- function(plan, from, to, amount, by = NULL) {
   if (nrow(plan) == 0L) {
     cli::cli_abort("{.arg {arg}} has no rows.", call = call)
   }
+  .mm_load_int64(plan, call = call)
   invisible(plan)
 }
 
@@ -417,6 +418,7 @@ reallocate <- function(plan, from, to, amount, by = NULL) {
 #' @noRd
 .mm_check_channels <- function(plan, channels, arg = "plan", values = FALSE,
                                source = "spec", call = parent.frame()) {
+  .mm_load_int64(plan, call = call)
   miss <- setdiff(channels, names(plan))
   if (length(miss) > 0L) {
     cli::cli_abort(c(
@@ -658,6 +660,14 @@ reallocate <- function(plan, from, to, amount, by = NULL) {
       "{.arg amount} names {cli::qty(length(unknown))}{?a group/groups} \\
        that {.arg by} does not have: {.val {unknown}}.",
       i = "Groups: {.val {utils::head(labels, 6)}}."
+    ), call = call)
+  }
+  shared <- intersect(nms, labels[duplicated(labels)])
+  if (length(shared) > 0L) {
+    cli::cli_abort(c(
+      "Two different groups in {.arg by} share the label {.val {shared[[1L]]}} \\
+       that {.arg amount} names.",
+      i = "Change a value that contains {.val {' / '}}."
     ), call = call)
   }
   out <- numeric(length(labels))
